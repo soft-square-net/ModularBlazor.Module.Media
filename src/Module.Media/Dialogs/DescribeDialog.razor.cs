@@ -9,8 +9,11 @@ public partial class DescribeDialog
 {
     [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
 
-    /// <summary>The caller's parameters (web JSON): Storage's explorer sends ids and folderId.</summary>
-    private sealed record Parameters(List<string>? Ids, string? FolderId, List<string>? Suggestions);
+    /// <summary>
+    /// The caller's parameters (web JSON): Storage's explorer sends ids and folderId; a post editor may send the post's
+    /// keyword names (suggestions) and its id (postId: context for "Suggest with AI").
+    /// </summary>
+    private sealed record Parameters(List<string>? Ids, string? FolderId, List<string>? Suggestions, int? PostId);
 
     /// <summary>Arabic first: the platform's default language.</summary>
     private static readonly (string Code, string Name)[] Languages = [("ar", "العربية"), ("en", "English")];
@@ -18,6 +21,7 @@ public partial class DescribeDialog
     private bool _loading = true;
     private List<MediaDto> _files = [];
     private List<string> _suggestions = [];
+    private int? _postId;
     private string _language = "ar";
     private readonly Dictionary<string, TextForm> _texts = new() { ["ar"] = new(), ["en"] = new() };
     private List<MediaKeywordDto> _keywords = [];
@@ -36,6 +40,7 @@ public partial class DescribeDialog
         var parameters = Dialog.GetParameters<Parameters>();
         var ids = (parameters?.Ids ?? []).Select(s => Guid.TryParse(s, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
         _suggestions = parameters?.Suggestions?.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().Take(20).ToList() ?? [];
+        _postId = parameters?.PostId is > 0 ? parameters.PostId : null;
         _language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? "en" : "ar";
         await RunAsync(async () =>
         {
@@ -105,6 +110,30 @@ public partial class DescribeDialog
         current.Clear();
         current.AddRange(next);
     }
+
+    /// <summary>A proposed text the editor used: into the form, on that language's tab (saved with Save).</summary>
+    private void UseText(AiSuggestions.TextUse use)
+    {
+        if (!_texts.TryGetValue(use.Language, out var form)) return;
+        switch (use.Field)
+        {
+            case "description": form.Description = use.Value; break;
+            case "altText": form.AltText = use.Value; break;
+            case "caption": form.Caption = use.Value; break;
+            default: return;
+        }
+        _language = use.Language;
+    }
+
+    private void AddKeywords(IReadOnlyList<MediaKeywordDto> keywords)
+    {
+        foreach (var k in keywords)
+            if (_keywords.All(x => x.ConceptId != k.ConceptId)) _keywords.Add(k);
+    }
+
+    /// <summary>The names "Suggest with AI" proposed, offered first in Keywords' picker.</summary>
+    private void AddNames(IReadOnlyList<string> names) =>
+        _suggestions = [.. names.Concat(_suggestions).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).Take(20)];
 
     private async Task LoadHistoryAsync()
     {

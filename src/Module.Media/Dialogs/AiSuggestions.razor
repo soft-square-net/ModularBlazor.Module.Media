@@ -1,0 +1,97 @@
+@inherits MediaPageBase
+
+@*
+  "Suggest with AI" in the Describe dialog (one file the user may change). Hidden when Module.Ai is not installed or
+  cannot serve the user. Proposals fill empty fields only; each is used into the form with Use (or Use all), keyword
+  matches are ticked and added, new names are created in Keywords. Nothing is saved until the dialog's Save.
+*@
+
+@if (_available)
+{
+  <section class="md-ai" aria-label="@L["AI suggestions"]" aria-busy="@(_running ? "true" : "false")">
+    <div class="md-ai-bar">
+      @if (_running)
+      {
+        <span class="md-muted" role="status">@L["Suggesting…"]</span>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="StopAsync">@L["Stop"]</button>
+      }
+      else
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" @onclick="SuggestAsync">
+          ✨ @L[_asked ? "Suggest again" : "Suggest with AI"]</button>
+        <span class="md-muted">@L["Translates texts between Arabic and English, drafts empty ones and proposes keywords."]</span>
+      }
+    </div>
+
+    @if (_problem is not null)
+    {
+      <p class="md-error" role="alert">@_problem</p>
+    }
+    @if (_note is not null)
+    {
+      <p class="md-muted" role="status">@_note</p>
+    }
+
+    @if (_fields.Count > 0)
+    {
+      <ul class="md-ai-fields" aria-label="@L["Proposed texts"]">
+        @foreach (var field in _fields)
+        {
+          var f = field;
+          <li>
+            <span class="md-ai-label">@FieldText(f.Field) · @LanguageText(f.Language)
+              <span class="md-chip md-chip--small @(f.Basis == "draft" ? "md-chip--warn" : "")">@BasisText(f.Basis)</span></span>
+            <span class="md-ai-value" lang="@f.Language" dir="@(f.Language == "ar" ? "rtl" : "ltr")">@f.Value</span>
+            <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => UseAsync(f)"
+                    aria-label="@L["Use {0} ({1})", FieldText(f.Field), LanguageText(f.Language)]">@L["Use"]</button>
+          </li>
+        }
+      </ul>
+      @if (_fields.Count > 1)
+      {
+        <div><button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="UseAllAsync">@L["Use all"]</button></div>
+      }
+    }
+
+    @if (_candidates.Count > 0)
+    {
+      <div class="md-ai-keywords" aria-label="@L["Proposed keywords"]">
+        <span class="md-ai-label">@L["Proposed keywords"]</span>
+        @if (!_matched)
+        {
+          <p class="md-muted">@L["Keywords could not be asked: look these names up with Choose keywords…"]</p>
+        }
+        <ul>
+          @foreach (var candidate in _candidates)
+          {
+            var c = candidate;
+            <li>
+              @if (c.Match is not null)
+              {
+                <label class="md-check" dir="auto">
+                  <input type="checkbox" @bind="c.Ticked" />
+                  @c.Match.Name
+                  @if (!c.Exact) { <small class="md-muted">(@L["for \"{0}\"", c.Label])</small> }
+                </label>
+              }
+              else
+              {
+                <span dir="auto">@c.Label</span>
+                <span class="md-chip md-chip--small">@L["New name"]</span>
+                @if (_matched)
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => CreateAsync(c)">@L["Create…"]</button>
+                }
+              }
+            </li>
+          }
+        </ul>
+        @if (_candidates.Any(c => c.Match is not null))
+        {
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small" @onclick="AddTickedAsync"
+                  disabled="@(!_candidates.Any(c => c.Ticked && c.Match is not null))">@L["Add ticked keywords"]</button>
+        }
+      </div>
+    }
+  </section>
+}
