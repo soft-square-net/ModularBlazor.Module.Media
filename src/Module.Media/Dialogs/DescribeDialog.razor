@@ -1,0 +1,140 @@
+@attribute [ClientDialog(MediaDialogs.Describe, Title = "Describe…", MaxWidth = "760px",
+  Provides = new[] { "storage:file-action", "storage:after-upload" }, Permissions = new[] { "media.access" })]
+@inherits MediaPageBase
+
+@*
+  Dialog "Module.Media/describe" (MediaDialogs.Describe). One file: its texts in Arabic and English (description, alt
+  text, caption, credit) and its keywords, chosen from Keywords (never free text). Several files: keywords to add to all
+  of them and keywords to remove, the rest of each file kept. Read-only for a file the user may not change (Write
+  extended attributes in Storage). Nothing is saved until Save.
+*@
+
+<div class="mud-dialog-content md-describe">
+  @if (_loading)
+  {
+    <p class="mud-typography mud-typography-body2 md-muted">@L["Loading…"]</p>
+  }
+  else if (_files.Count == 0)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@(Error ?? L["These files cannot be described: they are gone, or you may not see them."].Value)</p>
+  }
+  else if (_files.Count == 1)
+  {
+    var file = _files[0];
+    <p class="md-file"><strong dir="auto">@file.FileName</strong> <span class="md-chip">@KindText(file.Kind)</span>
+      @if (!file.CanEdit) { <span class="md-chip md-chip--warn">@L["Read only"]</span> }</p>
+
+    <div class="md-tabs" role="tablist" aria-label="@L["Language"]">
+      @foreach (var (code, name) in Languages)
+      {
+        var c = code;
+        <button type="button" role="tab" class="md-tab @(_language == c ? "md-tab--on" : "")" aria-selected="@(_language == c ? "true" : "false")"
+                lang="@c" @onclick="() => _language = c">@name @if (HasText(c)) { <span aria-hidden="true">•</span> }</button>
+      }
+    </div>
+    var t = _texts[_language];
+    var rtl = _language == "ar" ? "rtl" : "ltr";
+    <div class="md-fields" lang="@_language" dir="@rtl">
+      <label class="md-field">
+        <span>@L["Description"]</span>
+        <textarea class="md-input" rows="3" maxlength="2000" readonly="@(!file.CanEdit)" @bind="t.Description" @bind:event="oninput"
+                  placeholder="@L["What is this file? Who and what does it show, where, when?"]"></textarea>
+      </label>
+      @if (file.Kind is MediaKind.Image or MediaKind.Video)
+      {
+        <label class="md-field">
+          <span>@L["Alt text"] <small class="md-muted">@L["What the image shows, for people who cannot see it."]</small></span>
+          <input class="md-input" maxlength="250" readonly="@(!file.CanEdit)" @bind="t.AltText" @bind:event="oninput" />
+        </label>
+      }
+      <label class="md-field">
+        <span>@L["Caption"]</span>
+        <input class="md-input" maxlength="500" readonly="@(!file.CanEdit)" @bind="t.Caption" @bind:event="oninput" />
+      </label>
+      <label class="md-field">
+        <span>@L["Credit"]</span>
+        <input class="md-input" maxlength="200" readonly="@(!file.CanEdit)" @bind="t.Credit" @bind:event="oninput" />
+      </label>
+    </div>
+
+    <div class="md-field">
+      <span>@L["Keywords"]</span>
+      <div class="md-chips" aria-label="@L["Keywords"]">
+        @foreach (var k in _keywords)
+        {
+          var kk = k;
+          <span class="md-chip md-chip--keyword" dir="auto">@NameOf(kk)
+            @if (file.CanEdit) { <button type="button" class="md-chip-remove" @onclick="() => _keywords.Remove(kk)" aria-label="@L["Remove {0}", NameOf(kk)]">✕</button> }
+          </span>
+        }
+        @if (_keywords.Count == 0) { <span class="md-muted">@L["No keywords yet."]</span> }
+        @if (file.CanEdit)
+        {
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-small" @onclick="ChooseKeywordsAsync" disabled="@Busy">@L["Choose keywords…"]</button>
+        }
+      </div>
+    </div>
+
+    @if (file.Version > 0)
+    {
+      <details class="md-history" @ontoggle="LoadHistoryAsync">
+        <summary>@L["History"]</summary>
+        @if (_history is null) { <p class="md-muted">@L["Loading…"]</p> }
+        else
+        {
+          <ul>
+            @foreach (var h in _history)
+            {
+              <li><span>@When(h.ChangedAt)</span> · <span dir="auto">@h.ChangedBy</span> · <span class="md-muted">@string.Join(", ", h.Fields.Select(FieldText))</span></li>
+            }
+          </ul>
+        }
+      </details>
+    }
+  }
+  else
+  {
+    var editable = _files.Count(f => f.CanEdit);
+    <p class="md-file">@L["{0} files", _files.Count]
+      @if (editable < _files.Count) { <span class="md-chip md-chip--warn">@L["{0} read only: they stay as they are", _files.Count - editable]</span> }</p>
+    <div class="md-field">
+      <span>@L["Add these keywords to every file"]</span>
+      <div class="md-chips">
+        @foreach (var k in _add)
+        {
+          var kk = k;
+          <span class="md-chip md-chip--keyword" dir="auto">@NameOf(kk) <button type="button" class="md-chip-remove" @onclick="() => _add.Remove(kk)" aria-label="@L["Remove {0}", NameOf(kk)]">✕</button></span>
+        }
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-small" @onclick="ChooseKeywordsAsync" disabled="@(Busy || editable == 0)">@L["Choose keywords…"]</button>
+      </div>
+    </div>
+    @if (_existing.Count > 0)
+    {
+      <div class="md-field">
+        <span>@L["Remove keywords (click to mark)"]</span>
+        <div class="md-chips">
+          @foreach (var k in _existing)
+          {
+            var kk = k;
+            var marked = _remove.Contains(kk.ConceptId);
+            <button type="button" class="md-chip md-chip--keyword @(marked ? "md-chip--removed" : "")" aria-pressed="@(marked ? "true" : "false")" dir="auto"
+                    @onclick="() => ToggleRemove(kk.ConceptId)">@NameOf(kk) <small>(@_existingCount[kk.ConceptId])</small></button>
+          }
+        </div>
+      </div>
+    }
+    <p class="mud-typography mud-typography-caption md-muted">@L["Descriptions are written one file at a time: select a single file and choose Describe…"]</p>
+  }
+
+  @if (Error is not null && _files.Count > 0)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@Error</p>
+  }
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L[CanSave ? "Cancel" : "Close"]</button>
+  @if (CanSave)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+  }
+</div>
