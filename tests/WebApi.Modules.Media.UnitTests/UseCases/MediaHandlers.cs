@@ -40,10 +40,14 @@ public sealed class MediaFixture
         Concepts.MatchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
     }
 
-    public Guid File(int rights, string name = "photo.jpg", string type = "image/jpeg", DateTimeOffset? at = null)
+    public Guid File(int rights, string name = "photo.jpg", string type = "image/jpeg", DateTimeOffset? at = null,
+        string by = "up", string? publicPath = null)
     {
         var id = Guid.NewGuid();
-        _files[id] = new StorageFile(new FileFacts(id, name, type, 10, null, "up", at ?? TestClock.Start), true, rights);
+        _files[id] = new StorageFile(new FileFacts(id, name, type, 10, null, by, at ?? TestClock.Start), true, rights)
+        {
+            FileVersion = 2, Scan = "Clean", PublicPath = publicPath,
+        };
         return id;
     }
 
@@ -57,7 +61,7 @@ public sealed class MediaFixture
 
     public DescribeMediaHandler Describe => new(Items, Storage, Concepts, History, Events, Access, Clock);
     public ChangeKeywordsHandler Bulk => new(Items, Storage, Concepts, History, Events, Access, Clock);
-    public SearchMediaHandler Search => new(ReadItems, Storage, Concepts, Options.Create(new MediaOptions()));
+    public SearchMediaHandler Search => new(ReadItems, Storage, Concepts, Options.Create(new MediaOptions()), Access);
 }
 
 public class DescribeMediaHandlerHandle
@@ -168,6 +172,36 @@ public class SearchMediaHandlerHandle
         first.HasMore.ShouldBeTrue();
         second.Items.Count.ShouldBe(1);
         second.HasMore.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task MeMeansTheCaller()
+    {
+        var f = new MediaFixture();
+        var mine = f.File(MediaFixture.Read, by: "ana");
+        f.Described(mine, "photo");
+        f.Described(f.File(MediaFixture.Read, by: "omar"), "photo");
+
+        var page = (await f.Search.Handle(new SearchMediaQuery(UploadedBy: "me"), MediaFixture.Ct)).Value;
+
+        page.Items.Select(i => i.FileId).ShouldBe([mine]);
+    }
+
+    [Fact]
+    public async Task PublicOnlyKeepsFilesInPublicFoldersWithWhatStorageSays()
+    {
+        var f = new MediaFixture();
+        var published = f.File(MediaFixture.Read, publicPath: "/api/storage/public/acme/1/a.jpg");
+        f.Described(published, "photo");
+        f.Described(f.File(MediaFixture.Read), "photo");
+
+        var page = (await f.Search.Handle(new SearchMediaQuery(PublicOnly: true), MediaFixture.Ct)).Value;
+
+        var item = page.Items.ShouldHaveSingleItem();
+        item.FileId.ShouldBe(published);
+        item.PublicPath.ShouldBe("/api/storage/public/acme/1/a.jpg");
+        item.Scan.ShouldBe("Clean");
+        item.FileVersion.ShouldBe(2);
     }
 }
 

@@ -70,7 +70,7 @@ namespace soft.square.net.WebApi.Modules.Media.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="MediaApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -444,7 +444,7 @@ namespace soft.square.net.WebApi.Modules.Media.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="MediaApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -495,6 +495,10 @@ namespace soft.square.net.WebApi.Modules.Media.Client
                     if (take != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("take")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(take, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (publicOnly != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("publicOnly")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(publicOnly, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -876,6 +880,18 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("canEdit")]
         public bool CanEdit { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileVersion")]
+        public int? FileVersion { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("scan")]
+        public string? Scan { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("publicPath")]
+        public string? PublicPath { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("thumbnailUrl")]
+        public string? ThumbnailUrl { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

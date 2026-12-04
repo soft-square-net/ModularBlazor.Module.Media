@@ -54,7 +54,10 @@ public sealed class StorageFiles(MediaGateway gateway) : IStorageFiles
             var items = await response.Content.ReadFromJsonAsync<List<ItemWire>>(MediaGateway.Json, ct) ?? [];
             return [.. items.Select(i => new StorageFile(
                 new FileFacts(i.Id, i.Name ?? "", i.ContentType, i.Size, i.ParentId, i.CreatedBy ?? "", i.CreatedAt),
-                string.Equals(i.Kind, "File", StringComparison.OrdinalIgnoreCase), i.Rights))];
+                string.Equals(i.Kind, "File", StringComparison.OrdinalIgnoreCase), i.Rights)
+            {
+                FileVersion = i.CurrentVersion, Scan = i.Scan, PublicPath = i.PublicPath, ThumbnailUrl = i.ThumbnailUrl,
+            })];
         }
         catch (Exception e) when (MediaGateway.Unreachable(e, ct))
         {
@@ -63,7 +66,8 @@ public sealed class StorageFiles(MediaGateway gateway) : IStorageFiles
     }
 
     /// <summary>What is read of Storage's <c>ItemDto</c>.</summary>
-    public sealed record ItemWire(Guid Id, string? Kind, Guid? ParentId, string? Name, long Size, string? ContentType, DateTimeOffset CreatedAt, string? CreatedBy, int Rights);
+    public sealed record ItemWire(Guid Id, string? Kind, Guid? ParentId, string? Name, long Size, string? ContentType, DateTimeOffset CreatedAt, string? CreatedBy, int Rights,
+        int CurrentVersion = 0, string? Scan = null, string? PublicPath = null, string? ThumbnailUrl = null);
 }
 
 /// <summary>

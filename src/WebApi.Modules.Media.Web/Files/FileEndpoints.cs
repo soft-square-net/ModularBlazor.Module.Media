@@ -56,8 +56,8 @@ public sealed class Search : IEndpoint
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapGet("/search", async (ISender sender, CancellationToken ct, string? q = null, [FromQuery] int[]? conceptIds = null,
                     [FromQuery] MediaKind[]? kinds = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? uploadedBy = null,
-                    Guid? folderId = null, int skip = 0, int take = 20) =>
-                (await sender.Send(new SearchMediaQuery(q, conceptIds, kinds, from, to, uploadedBy, folderId, skip, take), ct)).ToOkResult())
+                    Guid? folderId = null, int skip = 0, int take = 20, bool publicOnly = false) =>
+                (await sender.Send(new SearchMediaQuery(q, conceptIds, kinds, from, to, uploadedBy, folderId, skip, take, publicOnly), ct)).ToOkResult())
             .WithName("Media_Search")
             .WithSummary("Files by their descriptions, alt text, captions, credits, keywords (any label or synonym) and name; newest uploads first.");
 }

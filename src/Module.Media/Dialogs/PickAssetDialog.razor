@@ -1,0 +1,29 @@
+@attribute [ClientDialog(MediaDialogs.PickAsset, Title = "Choose files", MaxWidth = "960px",
+  Provides = new[] { PickerCapabilities.Asset }, Permissions = new[] { "media.access" })]
+@inherits MediaPageBase
+
+@*
+  Dialog "Module.Media/pick-asset" (MediaDialogs.PickAsset): the asset picker that searches what was written about
+  files. Same parameters and result as Module.Storage/pick-files (see MediaDialogs.PickAsset), plus files[].media.
+  "Browse folders…" opens Storage's picker with the same parameters and answers with what it chose.
+*@
+
+<div class="mud-dialog-content">
+  <MediaSearch FolderId="_folderId" PublicOnly="_publicOnly" InitialKinds="_kinds" Suggestions="_suggestions"
+               Refuse="Refuse" Chosen="_chosenIds" OnChoose="Choose" />
+  @if (_multiple && _chosen.Count > 0)
+  {
+    <p class="md-muted md-chosen" dir="auto">@L["Chosen: {0}", string.Join(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "، " : ", ", _chosen.Select(c => c.FileName))]</p>
+  }
+</div>
+<div class="mud-dialog-actions">
+  @if (_canBrowse)
+  {
+    <button type="button" class="mud-button-root mud-button-text mud-button-medium md-start" @onclick="BrowseAsync">@L["Browse folders…"]</button>
+  }
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+  @if (_multiple)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(_chosen.Count == 0)" @onclick="Done">@L["Choose ({0})", _chosen.Count]</button>
+  }
+</div>

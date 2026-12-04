@@ -1,0 +1,32 @@
+@attribute [ClientDialog(MediaDialogs.Search, Title = "Search descriptions and keywords", MaxWidth = "960px",
+  Provides = new[] { "storage:search" }, Permissions = new[] { "media.access" })]
+@inherits MediaPageBase
+
+@*
+  Dialog "Module.Media/search" (MediaDialogs.Search): Storage's explorer opens it from its search button with the open
+  folder; a chosen file closes it with { fileId, folderId }, and the explorer opens that folder with the file selected.
+*@
+
+<div class="mud-dialog-content">
+  <MediaSearch FolderId="_folderId" OnChoose="Choose" />
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Close"]</button>
+</div>
+
+@code {
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+
+  private sealed record Parameters(string? FolderId);
+
+  private Guid? _folderId;
+
+  protected override void OnInitialized() =>
+    _folderId = Guid.TryParse(Dialog.GetParameters<Parameters>()?.FolderId, out var id) ? id : null;
+
+  private void Choose(MediaDto file)
+  {
+    if (file.FolderId is not { } folder) return;
+    Dialog.Close(new { fileId = file.FileId.ToString(), folderId = folder.ToString() });
+  }
+}
