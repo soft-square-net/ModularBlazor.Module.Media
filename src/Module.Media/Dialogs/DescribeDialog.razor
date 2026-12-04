@@ -24,6 +24,12 @@
     <p class="md-file"><strong dir="auto">@file.FileName</strong> <span class="md-chip">@KindText(file.Kind)</span>
       @if (!file.CanEdit) { <span class="md-chip md-chip--warn">@L["Read only"]</span> }</p>
 
+    @if (file.CanEdit)
+    {
+      <AiSuggestions FileId="file.FileId" PostId="_postId" HasAltText="@(file.Kind is MediaKind.Image or MediaKind.Video)"
+                     Kept="@_keywords.Select(k => k.ConceptId).ToList()" OnUse="UseText" OnKeywords="AddKeywords" OnNames="AddNames" />
+    }
+
     <div class="md-tabs" role="tablist" aria-label="@L["Language"]">
       @foreach (var (code, name) in Languages)
       {

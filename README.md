@@ -74,6 +74,16 @@ other modules"). Media uses four:
   one file it edits the texts (Arabic and English tabs; alt text for images and videos) and the keywords. The keywords
   are picked in Keywords' `Module.Keywords/pick-concepts` dialog, which can also create a concept. With several files
   it adds keywords to all of them and removes the ones marked. The dialog is read-only for a file the user may not change.
+  Its parameters are `{ ids, folderId?, suggestions?, postId? }`: `suggestions` are names offered first in the keyword
+  picker, `postId` the post the file is being described for.
+- **Suggest with AI** (one file the user may change, when Module.Ai is installed and serves the user: its
+  `GET /api/ai/media/availability`). Module.Ai's `media` capability reads the file as the user and proposes texts for
+  the fields that are **empty**: a translation when the other language has the field, else a draft from the file's
+  name, folders and post (marked **Draft**: check it). It never guesses what a picture shows. Each proposal is put into
+  the form with **Use** (or **Use all**). The proposed keywords come matched to Keywords' concepts: exact matches start
+  ticked, **Add ticked keywords** adds them, and a name that is no concept yet is created with Keywords'
+  `Module.Keywords/create-concept` (**Create…**); all the names are also offered first in **Choose keywords…**.
+  Nothing is saved until **Save**. Media holds no reference to Module.Ai: the routes and JSON shapes are the contract.
 - **`storage:after-upload`**: after an upload, the explorer shows "N files uploaded. Describe… / Not now". Uploading is
   never blocked.
 - **`storage:search`**: the dialog `Module.Media/search` is a button above the explorer, **Search descriptions and
@@ -97,8 +107,8 @@ All names are in `UseCases/MediaEvents.cs`.
 | Phase | What |
 | --- | --- |
 | M1 | Media items, the Describe dialog, bulk keywords, details rows, history, search API, events |
-| M2 (this) | The Media page, search in the explorer, `Module.Media/pick-asset` returning a Storage-compatible result. Feeding Module.Search waits for that module |
-| M3 | AI suggestions for keywords and descriptions (from the name, folder, document text and the post's context); the user applies them, and nothing is saved on its own |
+| M2 | The Media page, search in the explorer, `Module.Media/pick-asset` returning a Storage-compatible result. Feeding Module.Search waits for that module |
+| M3 (this) | **Suggest with AI** in the Describe dialog, over Module.Ai's `media` capability: ar↔en translation of the texts, drafts of empty ones from the name, folders and post, keywords matched to Keywords; the user applies them, and nothing is saved on its own. Image captioning (a vision model) comes later |
 | M4 | Content and ContentDesigner: pick-asset offers the post's keywords; media gives defaults, a block may override them |
 
 ## Building

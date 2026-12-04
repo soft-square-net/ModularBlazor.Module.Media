@@ -38,4 +38,11 @@ public static class MediaDialogs
 
     /// <summary>Keywords' concept picker (Module.Keywords' dialog contract).</summary>
     public const string PickConcepts = "Module.Keywords/pick-concepts";
+
+    /// <summary>
+    /// Keywords' dialog that creates a concept from a suggested name (or finds the one already there), for the names
+    /// "Suggest with AI" proposes that are no concept yet: parameters <c>{ name, language? }</c>, result <c>{ ids,
+    /// concepts: [{ id, name, type, slug }], created }</c> (Module.Keywords' dialog contract).
+    /// </summary>
+    public const string CreateConcept = "Module.Keywords/create-concept";
 }
