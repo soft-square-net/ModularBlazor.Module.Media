@@ -15,6 +15,27 @@ public static class MediaDialogs
     /// </summary>
     public const string Describe = "Module.Media/describe";
 
+    /// <summary>
+    /// Find a file by what was written about it. Parameters <c>{ folderId? }</c> (the open folder: offers "In this folder
+    /// only"). Result <c>{ fileId, folderId }</c>, the chosen file. It provides Storage's <c>storage:search</c>, so the
+    /// Files explorer shows it as a button and opens the chosen file's folder.
+    /// </summary>
+    public const string Search = "Module.Media/search";
+
+    /// <summary>
+    /// Choose files by searching their descriptions and keywords, with "Browse folders…" for Storage's own picker. It
+    /// provides <c>picker:asset</c> and answers exactly like <c>Module.Storage/pick-files</c> (same parameters
+    /// <c>{ multiple?, selected?, accept?, folderId?, publicOnly? }</c>, same result <c>{ ids, items: [{ id, text,
+    /// thumbnailUrl, url }], files: [{ id, name, size, contentType, version, folderId, publicUrl }] }</c>), and adds
+    /// what Media knows to each file: <c>files[].media = { texts: [{ language, description, altText, caption, credit }],
+    /// keywords: [{ id, nameAr, nameEn }] }</c>, the defaults a block may show (alt text, caption, credit).
+    /// Parameter <c>suggestions?: [names]</c>: keywords to search with first (a post's own keywords).
+    /// </summary>
+    public const string PickAsset = "Module.Media/pick-asset";
+
+    /// <summary>Storage's file picker, for "Browse folders…" (Module.Storage's dialog contract).</summary>
+    public const string StoragePickFiles = "Module.Storage/pick-files";
+
     /// <summary>Keywords' concept picker (Module.Keywords' dialog contract).</summary>
     public const string PickConcepts = "Module.Keywords/pick-concepts";
 }

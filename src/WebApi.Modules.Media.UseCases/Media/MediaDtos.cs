@@ -8,7 +8,10 @@ public sealed record MediaKeywordDto(int ConceptId, string? NameAr, string? Name
 
 /// <summary>
 /// A file and what Media knows about it. <see cref="Version"/> 0: not described yet (no texts, no keywords).
-/// <see cref="CanEdit"/>: the caller holds Write extended attributes on the file.
+/// <see cref="CanEdit"/>: the caller holds Write extended attributes on the file. From Storage, at the time of the
+/// request: <see cref="FileVersion"/>, <see cref="Scan"/> (a file that is not "Clean" cannot be opened or picked),
+/// <see cref="PublicPath"/> (relative to the gateway, in a public folder only) and <see cref="ThumbnailUrl"/>
+/// (short-lived).
 /// </summary>
 public sealed record MediaDto(
     Guid FileId,
@@ -26,6 +29,17 @@ public sealed record MediaDto(
     string? UpdatedBy,
     bool CanEdit)
 {
+    public int FileVersion { get; init; }
+    public string? Scan { get; init; }
+    public string? PublicPath { get; init; }
+    public string? ThumbnailUrl { get; init; }
+
+    /// <summary>With what Storage says about the file now.</summary>
+    public MediaDto With(StorageFile file) => this with
+    {
+        FileVersion = file.FileVersion, Scan = file.Scan, PublicPath = file.PublicPath, ThumbnailUrl = file.ThumbnailUrl,
+    };
+
     public static MediaDto From(MediaItem item, bool canEdit) => new(
         item.Id, item.FileName, item.ContentType, item.Kind, item.Size, item.FolderId, item.UploadedBy, item.UploadedAt,
         [.. MediaItem.Languages.Select(item.TextIn).OfType<MediaText>().Select(t => new MediaTextDto(t.Language, t.Description, t.AltText, t.Caption, t.Credit))],
@@ -33,9 +47,9 @@ public sealed record MediaDto(
         item.Version, item.UpdatedAt, item.UpdatedBy, canEdit);
 
     /// <summary>A file nobody described yet.</summary>
-    public static MediaDto Blank(StorageFile file) => new(
+    public static MediaDto Blank(StorageFile file) => new MediaDto(
         file.Facts.Id, file.Facts.Name, file.Facts.ContentType, MediaItem.KindOf(file.Facts.ContentType, file.Facts.Name), file.Facts.Size,
-        file.Facts.FolderId, file.Facts.UploadedBy, file.Facts.UploadedAt, [], [], 0, null, null, file.CanEdit);
+        file.Facts.FolderId, file.Facts.UploadedBy, file.Facts.UploadedAt, [], [], 0, null, null, file.CanEdit).With(file);
 }
 
 /// <summary>A page of search results: <see cref="HasMore"/> when the next page may have more.</summary>

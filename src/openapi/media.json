@@ -246,6 +246,14 @@
               "format": "int32",
               "default": 20
             }
+          },
+          {
+            "name": "publicOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -500,6 +508,28 @@
           },
           "canEdit": {
             "type": "boolean"
+          },
+          "fileVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scan": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publicPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

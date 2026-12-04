@@ -2,9 +2,18 @@ using soft.square.net.WebApi.Modules.Media.Core.MediaAggregate;
 
 namespace soft.square.net.WebApi.Modules.Media.UseCases.Media;
 
-/// <summary>A Storage file as the caller may see it: its facts and the caller's rights (Storage's <c>StorageRights</c>).</summary>
+/// <summary>
+/// A Storage file as the caller may see it: its facts and the caller's rights (Storage's <c>StorageRights</c>), its
+/// current version, its virus check ("Clean", "Pending", "Infected", ...), its public address relative to the gateway
+/// when it is in a public folder, and a short-lived thumbnail link when it has one.
+/// </summary>
 public sealed record StorageFile(FileFacts Facts, bool IsFile, int Rights)
 {
+    public int FileVersion { get; init; }
+    public string? Scan { get; init; }
+    public string? PublicPath { get; init; }
+    public string? ThumbnailUrl { get; init; }
+
     public const int ReadExtendedAttributes = 0x8;
     public const int WriteExtendedAttributes = 0x10;
 

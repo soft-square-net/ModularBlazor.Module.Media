@@ -1,0 +1,121 @@
+@inherits MediaPageBase
+
+@*
+  The media search the page, the explorer's search dialog and the asset picker share: a query (texts, keyword names,
+  concepts it names), filters (kind, keywords, upload date, mine, this folder) and a grid of results the caller may
+  see, newest uploads first, a page at a time. What a click on a result does is the host's (OnChoose); in Pick mode a
+  result can also be refused (Refuse) and the chosen ones are marked (Chosen).
+*@
+
+<div class="md-search">
+  <form class="md-search-bar" role="search" @onsubmit="SearchAsync">
+    <input class="md-input md-grow" type="search" @bind="_q" @bind:event="oninput" autofocus
+           placeholder="@L["Search descriptions, alt text, captions, keywords and names"]" aria-label="@L["Search"]" />
+    <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+  </form>
+
+  @if (Suggestions is { Count: > 0 } suggestions)
+  {
+    <div class="md-chips" role="group" aria-label="@L["Suggested"]">
+      <span class="md-muted">@L["Suggested:"]</span>
+      @foreach (var s in suggestions)
+      {
+        var w = s;
+        <button type="button" class="md-chip md-chip--toggle" dir="auto" @onclick="() => SuggestAsync(w)">@w</button>
+      }
+    </div>
+  }
+
+  <div class="md-filters" aria-label="@L["Filters"]">
+    <div class="md-chips" role="group" aria-label="@L["Kind"]">
+      @foreach (var kind in Kinds)
+      {
+        var k = kind;
+        var on = _kinds.Contains(k);
+        <button type="button" class="md-chip md-chip--toggle @(on ? "md-chip--on" : "")" aria-pressed="@(on ? "true" : "false")"
+                @onclick="() => ToggleKindAsync(k)">@KindText(k)</button>
+      }
+    </div>
+    <div class="md-chips" aria-label="@L["Keywords"]">
+      @foreach (var c in _concepts)
+      {
+        var cc = c;
+        <span class="md-chip md-chip--keyword" dir="auto">@cc.Name
+          <button type="button" class="md-chip-remove" @onclick="() => RemoveConceptAsync(cc)" aria-label="@L["Remove {0}", cc.Name]">✕</button></span>
+      }
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-small" @onclick="ChooseConceptsAsync" disabled="@Busy">@L["Keywords…"]</button>
+    </div>
+    <div class="md-filter-row">
+      <label class="md-inline">@L["Uploaded from"] <input class="md-input" type="date" @bind="_from" @bind:after="SearchAsync" /></label>
+      <label class="md-inline">@L["to"] <input class="md-input" type="date" @bind="_to" @bind:after="SearchAsync" /></label>
+      <label class="md-check"><input type="checkbox" @bind="_mine" @bind:after="SearchAsync" /> @L["Uploaded by me"]</label>
+      @if (FolderId is not null)
+      {
+        <label class="md-check"><input type="checkbox" @bind="_inFolder" @bind:after="SearchAsync" /> @L["In this folder only"]</label>
+      }
+      @if (HasFilters)
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ClearAsync">@L["Clear filters"]</button>
+      }
+    </div>
+  </div>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@Error</p>
+  }
+  else if (_results.Count == 0)
+  {
+    <p class="md-muted" role="status">@(Busy ? L["Searching…"] : _searched ? L["Nothing found. Files are found by what was written about them: describe them first."] : L["Loading…"])</p>
+  }
+  else
+  {
+    <ul class="md-grid" aria-label="@L["Results"]">
+      @foreach (var file in _results)
+      {
+        var f = file;
+        var refused = Refuse?.Invoke(f);
+        var chosen = Chosen?.Contains(f.FileId) == true;
+        <li>
+          <button type="button" class="md-card @(chosen ? "md-card--chosen" : "") @(refused is null ? "" : "md-card--refused")"
+                  aria-pressed="@(Chosen is null ? null : chosen ? "true" : "false")" title="@(refused ?? f.FileName)"
+                  disabled="@(refused is not null)" @onclick="() => OnChoose.InvokeAsync(f)">
+            <span class="md-thumb">
+              @if (f.ThumbnailUrl is { Length: > 0 } thumb)
+              {
+                <img src="@thumb" alt="@AltOf(f)" loading="lazy" />
+              }
+              else
+              {
+                <span class="md-thumb-kind">@KindText(f.Kind)</span>
+              }
+            </span>
+            <span class="md-card-name" dir="auto">@f.FileName</span>
+            @if (DescriptionOf(f) is { } description)
+            {
+              <span class="md-card-text md-muted" dir="auto">@description</span>
+            }
+            @if (refused is not null)
+            {
+              <span class="md-card-text md-error">@refused</span>
+            }
+            else if (f.Keywords.Count > 0)
+            {
+              <span class="md-chips md-chips--small">
+                @foreach (var k in f.Keywords.Take(3))
+                {
+                  <span class="md-chip" dir="auto">@NameOf(k)</span>
+                }
+                @if (f.Keywords.Count > 3) { <span class="md-muted">+@(f.Keywords.Count - 3)</span> }
+              </span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+    @if (_hasMore)
+    {
+      <div class="md-more"><button type="button" class="mud-button-root mud-button-outlined mud-button-medium" @onclick="MoreAsync" disabled="@Busy">@L["More results"]</button></div>
+    }
+  }
+</div>

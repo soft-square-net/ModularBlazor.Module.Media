@@ -67,7 +67,7 @@ public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles 
             if (known.TryGetValue(id, out var item))
             {
                 refreshed |= item.SyncFile(file.Facts);
-                result.Add(MediaDto.From(item, file.CanEdit));
+                result.Add(MediaDto.From(item, file.CanEdit).With(file));
             }
             else result.Add(MediaDto.Blank(file));
         }
@@ -107,12 +107,12 @@ public sealed class DescribeMediaHandler(
         item ??= MediaItem.Create(file.Facts, me, now);
         item.SyncFile(file.Facts);
         var changes = item.Describe(command.Texts ?? [], keywords, me, now);
-        if (changes.Count == 0) return MediaDto.From(item, true);
+        if (changes.Count == 0) return MediaDto.From(item, true).With(file);
 
         MediaRules.Record(item, changes, me, now, history, events);
         if (isNew) await items.AddAsync(item, ct);
         else await items.UpdateAsync(item, ct);
-        return MediaDto.From(item, true);
+        return MediaDto.From(item, true).With(file);
     }
 }
 
@@ -186,7 +186,9 @@ public sealed class MediaHistoryHandler(IReadRepository<MediaChange> changes, IS
 /// Search the files the caller can see by their texts and keywords. <paramref name="Q"/> matches every word in the
 /// descriptions, alt text, captions, credits, keyword names and file name (Arabic letter forms and diacritics
 /// ignored), or a Keywords concept it names (any label or synonym, so "Cairo" finds files tagged القاهرة).
-/// <paramref name="ConceptIds"/> must all be keywords of the file. Newest uploads first.
+/// <paramref name="ConceptIds"/> must all be keywords of the file. <paramref name="UploadedBy"/>: a user id, or
+/// <c>me</c> for the caller. <paramref name="PublicOnly"/>: only files in public folders (for published pages).
+/// Newest uploads first.
 /// </summary>
 public sealed record SearchMediaQuery(
     string? Q = null,
@@ -197,9 +199,14 @@ public sealed record SearchMediaQuery(
     string? UploadedBy = null,
     Guid? FolderId = null,
     int Skip = 0,
-    int Take = 20) : IQuery<Result<MediaPage>>;
+    int Take = 20,
+    bool PublicOnly = false) : IQuery<Result<MediaPage>>
+{
+    /// <summary>The <see cref="UploadedBy"/> that means the caller.</summary>
+    public const string Me = "me";
+}
 
-public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorageFiles storage, IConceptDirectory concepts, IOptions<MediaOptions> options)
+public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorageFiles storage, IConceptDirectory concepts, IOptions<MediaOptions> options, IAccessScopes access)
     : IQueryHandler<SearchMediaQuery, Result<MediaPage>>
 {
     /// <summary>Candidates read per round; the rounds stop after <see cref="MaxRounds"/> (a page may then be short, HasMore true).</summary>
@@ -212,10 +219,17 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
         if (take < 1 || take > options.Value.MaxPageSize || query.Skip < 0)
             return Result<MediaPage>.Invalid(new ValidationError("take", $"Ask for 1 to {options.Value.MaxPageSize} results from a skip of 0 or more."));
 
+        var uploadedBy = string.IsNullOrWhiteSpace(query.UploadedBy) ? null : query.UploadedBy.Trim();
+        if (string.Equals(uploadedBy, SearchMediaQuery.Me, StringComparison.OrdinalIgnoreCase))
+        {
+            if (access.UserId is not { Length: > 0 } me) return Result<MediaPage>.Unauthorized("Sign in first.");
+            uploadedBy = me;
+        }
+
         var words = SearchText.Words(query.Q);
         var expanded = words.Count > 0 ? await concepts.MatchAsync(query.Q!.Trim(), options.Value.MaxExpandedConcepts, ct) : [];
         var filter = new MediaFilter(words, [.. (query.ConceptIds ?? []).Distinct()], expanded, [.. (query.Kinds ?? []).Distinct()],
-            query.From, query.To, string.IsNullOrWhiteSpace(query.UploadedBy) ? null : query.UploadedBy.Trim(), query.FolderId);
+            query.From, query.To, uploadedBy, query.FolderId);
 
         var visible = new List<MediaDto>();
         var toSkip = query.Skip;
@@ -230,9 +244,10 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
             foreach (var item in batch)
             {
                 if (!files.TryGetValue(item.Id, out var file)) continue;
+                if (query.PublicOnly && file.PublicPath is null) continue;
                 if (toSkip > 0) { toSkip--; continue; }
                 if (visible.Count == take) { more = true; break; }
-                visible.Add(MediaDto.From(item, file.CanEdit));
+                visible.Add(MediaDto.From(item, file.CanEdit).With(file));
             }
             if (more || batch.Count < Batch) break;
             if (round == MaxRounds - 1) more = true; // stopped early: there may be more
