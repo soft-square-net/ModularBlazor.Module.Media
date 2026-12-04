@@ -1,0 +1,35 @@
+/* Module.Media: the Describe dialog around MudTail's components. Colours come from the --mud-palette-* tokens of
+   UI.MudTail; spacing uses logical properties only, so the dialog mirrors itself in Arabic (RTL). */
+.md-describe { display: grid; gap: 12px; }
+.md-muted { color: var(--mud-palette-text-secondary); }
+.md-error { color: var(--mud-palette-error); }
+.md-file { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.md-file strong { overflow-wrap: anywhere; }
+
+.md-tabs { display: flex; gap: 4px; border-block-end: 1px solid var(--mud-palette-lines-default); }
+.md-tab { background: none; border: 0; border-block-end: 2px solid transparent; padding-block: 6px; padding-inline: 12px;
+  font: inherit; color: var(--mud-palette-text-secondary); cursor: pointer; }
+.md-tab--on { color: var(--mud-palette-primary); border-block-end-color: var(--mud-palette-primary); }
+.md-tab:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+
+.md-fields { display: grid; gap: 10px; }
+.md-field { display: grid; gap: 4px; }
+.md-field > span { font-weight: 500; }
+.md-field small { font-weight: 400; margin-inline-start: 6px; }
+.md-input { font: inherit; padding-block: 6px; padding-inline: 10px; border: 1px solid var(--mud-palette-lines-inputs);
+  border-radius: var(--mud-default-borderradius, 4px); background: var(--mud-palette-surface); color: inherit; }
+.md-input:focus { outline: 2px solid var(--mud-palette-primary); outline-offset: -1px; }
+textarea.md-input { resize: vertical; min-block-size: 5em; }
+.md-input[readonly] { background: var(--mud-palette-background-gray, transparent); }
+
+.md-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.md-chip { display: inline-flex; align-items: center; gap: 4px; padding-block: 2px; padding-inline: 10px; border-radius: 999px;
+  font-size: .8125rem; background: var(--mud-palette-action-default-hover); color: inherit; border: 1px solid transparent; }
+.md-chip--warn { background: var(--mud-palette-warning-hover, transparent); color: var(--mud-palette-warning-darken, var(--mud-palette-warning)); }
+.md-chip--keyword { border-color: var(--mud-palette-lines-default); cursor: default; }
+button.md-chip--keyword { cursor: pointer; font: inherit; font-size: .8125rem; }
+.md-chip--removed { text-decoration: line-through; color: var(--mud-palette-error); border-color: var(--mud-palette-error); }
+.md-chip-remove { background: none; border: 0; padding: 0; margin-inline-start: 2px; cursor: pointer; color: inherit; line-height: 1; }
+
+.md-history summary { cursor: pointer; }
+.md-history ul { margin-block: 6px 0; padding-inline-start: 18px; }
