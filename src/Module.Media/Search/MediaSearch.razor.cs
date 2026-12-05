@@ -10,6 +10,9 @@ public partial class MediaSearch
 {
     public const int PageSize = 24;
 
+    /// <summary>The "Expiring" filter's period, sent with it so the label always says what it searches.</summary>
+    public const int ExpiringDays = 30;
+
     private static readonly MediaKind[] Kinds = [MediaKind.Image, MediaKind.Video, MediaKind.Audio, MediaKind.Document, MediaKind.Other];
 
     /// <summary>The open folder, when there is one: offers "In this folder only".</summary>
@@ -39,11 +42,14 @@ public partial class MediaSearch
     private DateTime? _to;
     private bool _mine;
     private bool _inFolder;
+    private string _rights = "";
+    private string _licence = "";
     private readonly List<MediaDto> _results = [];
     private bool _hasMore;
     private bool _searched;
 
-    private bool HasFilters => _kinds.Count > 0 || _concepts.Count > 0 || _from is not null || _to is not null || _mine || _inFolder;
+    private bool HasFilters => _kinds.Count > 0 || _concepts.Count > 0 || _from is not null || _to is not null || _mine || _inFolder
+                               || _rights.Length > 0 || _licence.Length > 0;
 
     private static bool Arabic => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en";
 
@@ -78,7 +84,10 @@ public partial class MediaSearch
             folderId: _inFolder ? FolderId : null,
             skip: skip,
             take: PageSize,
-            publicOnly: PublicOnly ? true : null), toast: false);
+            publicOnly: PublicOnly ? true : null,
+            rights: Enum.TryParse<RightsState>(_rights, out var state) ? state : null,
+            licences: Enum.TryParse<RightsLicence>(_licence, out var licence) ? [licence] : null,
+            expiringDays: _rights == nameof(RightsState.Expiring) ? ExpiringDays : null), toast: false);
         _searched = true;
         if (page is null) return;
         _results.AddRange(page.Items.Where(i => _results.All(r => r.FileId != i.FileId)));
@@ -107,7 +116,7 @@ public partial class MediaSearch
     {
         _kinds.Clear();
         _concepts.Clear();
-        (_from, _to, _mine, _inFolder) = (null, null, false, false);
+        (_from, _to, _mine, _inFolder, _rights, _licence) = (null, null, false, false, "", "");
         await SearchAsync();
     }
 
@@ -143,6 +152,16 @@ public partial class MediaSearch
         MediaKind.Audio => L["Audio"],
         MediaKind.Document => L["Documents"],
         _ => L["Other files"],
+    };
+
+    /// <summary>The rights filter's options ("Expiring in 30 days" names the server's default warning period).</summary>
+    private string StateFilterText(RightsState state) => state switch
+    {
+        RightsState.Expiring => L["Expiring within 30 days"],
+        RightsState.Expired => L["Expired"],
+        RightsState.NotYetValid => L["Not yet valid"],
+        RightsState.Unknown => L["Not recorded"],
+        _ => L["Valid"],
     };
 
     private static MediaTextDto? TextOf(MediaDto file)

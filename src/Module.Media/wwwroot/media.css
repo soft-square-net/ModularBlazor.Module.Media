@@ -26,8 +26,12 @@ textarea.md-input { resize: vertical; min-block-size: 5em; }
 .md-chip { display: inline-flex; align-items: center; gap: 4px; padding-block: 2px; padding-inline: 10px; border-radius: 999px;
   font-size: .8125rem; background: var(--mud-palette-action-default-hover); color: inherit; border: 1px solid transparent; }
 .md-chip--warn { background: var(--mud-palette-warning-hover, transparent); color: var(--mud-palette-warning-darken, var(--mud-palette-warning)); }
+.md-chip--error { background: var(--mud-palette-error-hover, transparent); color: var(--mud-palette-error-darken, var(--mud-palette-error));
+  border-color: var(--mud-palette-error); }
 .md-chip--keyword { border-color: var(--mud-palette-lines-default); cursor: default; }
-button.md-chip--keyword { cursor: pointer; font: inherit; font-size: .8125rem; }
+button.md-chip--error { background: var(--mud-palette-error-hover, transparent); color: var(--mud-palette-error-darken, var(--mud-palette-error));
+  border-color: var(--mud-palette-error); }
+.md-chip--keyword { cursor: pointer; font: inherit; font-size: .8125rem; }
 .md-chip--removed { text-decoration: line-through; color: var(--mud-palette-error); border-color: var(--mud-palette-error); }
 .md-chip-remove { background: none; border: 0; padding: 0; margin-inline-start: 2px; cursor: pointer; color: inherit; line-height: 1; }
 
@@ -86,3 +90,10 @@ button.md-chip--keyword { cursor: pointer; font: inherit; font-size: .8125rem; }
 .md-ai-keywords { display: grid; gap: 6px; }
 .md-ai-keywords li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .md-chip--small { font-size: .75rem; padding-block: 0; }
+
+/* Rights (sheet, Describe dialog, Rights dialog). The state badge always has text, never colour alone. */
+.md-rights { display: grid; gap: 6px; }
+.md-rights-title { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: 1rem; font-weight: 500; }
+.md-rights p { margin: 0; }
+.md-pre { white-space: pre-wrap; }
+select.md-input { min-block-size: 2.25rem; }

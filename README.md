@@ -3,7 +3,8 @@
 Media: a runtime module of the [ModularBlazor](https://github.com/soft-square-net/ModularBlazor.Platform) platform
 that makes Storage files findable. For each file it keeps a description, alt text, a caption and a credit, in Arabic
 (the default) and English, plus keywords that are always [Keywords](https://github.com/soft-square-net/ModularBlazor.Module.Keywords)
-concepts (never free text). It searches over them, with Arabic letter folding and concept expansion. The layers
+concepts (never free text), and its **rights**: licence, rights holder, source, credit requirement, usage restrictions
+and validity dates (see [docs/rights.md](docs/rights.md), [بالعربية](docs/rights.ar.md)). It searches over them, with Arabic letter folding and concept expansion. The layers
 follow [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture) (template `platform-module-ca`).
 
 Media does not store files. A media item is keyed by the **Storage file id** and holds only what Storage does not have.
@@ -26,7 +27,8 @@ playground/    Aspire AppHost: the platform (from a Platform checkout) with this
 docs/          clean-architecture.md: layers, dependency rules, adding a feature
 ```
 
-The module's id, route prefix and database schema are `media`. Its only permission is `media.access`.
+The module's id, route prefix and database schema are `media`. Its permissions are `media.access` (the door) and
+`media.rights` (record and change files' rights; everyone who can see a file sees its rights).
 
 ## API
 
@@ -35,10 +37,13 @@ The module's id, route prefix and database schema are `media`. Its only permissi
 | `POST /files` `{ ids }` | `GetMediaQuery`: the media items of these Storage files (a blank one for a file never described), with `canEdit`. Files the caller may not read are left out |
 | `PUT /files/{fileId}` `{ version, texts, conceptIds }` | `DescribeMediaCommand`: replaces the texts and keywords. 403 without Write extended attributes, 400 for an unknown concept, 409 if it changed since `version` |
 | `POST /files/keywords` `{ fileIds, add, remove }` | `ChangeKeywordsCommand`: adds and removes concepts on many files; files that cannot be changed are skipped, with a reason |
-| `GET /files/{fileId}/history` | `MediaHistoryQuery`: who changed which fields, and when |
-| `GET /search?q=&conceptIds=&kinds=&from=&to=&uploadedBy=&folderId=&publicOnly=&skip=&take=` | `SearchMediaQuery`: every word of `q` (folded) in the texts or keyword names, **or** a keyword whose concept matches the text (concept expansion through Keywords); filters by concept, kind, upload date, uploader (`me` = the caller) and folder; `publicOnly` keeps files in public folders. Results the caller may not read in Storage are removed |
+| `PUT /files/{fileId}/rights` `{ version, rights: { licence, licenceNote, holder, source, creditRequired, restrictions, validFrom, expiresAt } }` | `SetRightsCommand`: replaces the file's rights. 403 without `media.rights`, 404 for a file the caller cannot see, 400 when the rights end before they start, 409 if it changed since `version`. Write extended attributes are **not** needed: rights are Media's |
+| `GET /files/{fileId}/history` | `MediaHistoryQuery`: who changed which fields (texts, keywords and rights), and when |
+| `GET /search?q=&conceptIds=&kinds=&from=&to=&uploadedBy=&folderId=&publicOnly=&rights=&licences=&expiringDays=&skip=&take=` | `SearchMediaQuery`: every word of `q` (folded) in the texts, keyword names, rights holder or source, **or** a keyword whose concept matches the text (concept expansion through Keywords); filters by concept, kind, upload date, uploader (`me` = the caller), folder, rights state now (`Valid`, `Expiring` within `expiringDays` or the `RightsWarningDays` setting, `Expired`, `NotYetValid`, `Unknown`) and licence; `publicOnly` keeps files in public folders. Expiring files come soonest first, expired ones latest ended first. Results the caller may not read in Storage are removed |
+| `GET /rights/due?before=&after=&skip=&take=` | `RightsDueQuery`: files whose rights end in (`after`, `before`] (default: everything ending before now + the warning period, expired included), soonest first, that the caller can see. Needs `media.rights` |
 
-Every file in an answer also carries what Storage says about it now: `fileVersion`, `scan` (only "Clean" files can be
+Every file in an answer carries its `rights`: the values above, its `state` now, `daysLeft` until `expiresAt` (negative
+once expired) and `canManage` (the caller holds `media.rights`). It also carries what Storage says about it now: `fileVersion`, `scan` (only "Clean" files can be
 opened or picked), `publicPath` (relative to the gateway, in a public folder only) and a short-lived `thumbnailUrl`.
 
 Every call needs a signed-in caller in a tenant. The module calls Storage (`POST /api/storage/items/batch`, for the
@@ -46,7 +51,7 @@ caller's rights on each file) and Keywords (concept names, concept search) throu
 `Media:ApiBaseUrl` (default `http://localhost:5080`). When one of them does not answer, the call fails with 503.
 
 Settings: `Media:MaxPageSize` (100), `Media:ApiBaseUrl`, `Media:MaxExpandedConcepts` (20, how many concepts a search
-term may expand to).
+term may expand to), `Media:RightsWarningDays` (30, how many days before their expiry a file's rights count as expiring).
 
 Texts: description up to 2000 characters, alt text 250, caption 500, credit 200, per language. A file has at most
 50 keywords. Keyword names (ar/en) are copied from Keywords when they are set, so search and the details pane need no
@@ -55,14 +60,22 @@ call to Keywords.
 ## In the client
 
 - **Media page** (`/media`, menu entry **Media**): search with filters for kind, keywords (Keywords' picker; a file
-  must have every chosen keyword), upload date, "Uploaded by me". Results are a grid of thumbnails with the
-  description and keywords, a page at a time. A result opens a sheet with its texts in both languages, **Describe…**
-  and **Open in Files**.
+  must have every chosen keyword), upload date, "Uploaded by me", **Rights** (expiring within 30 days, expired, not yet
+  valid, not recorded, valid) and **Licence**. Results are a grid of thumbnails with the description and keywords, a
+  page at a time; an expiring, expired or not yet valid file has a badge (text, not colour alone). A result opens a
+  sheet with its texts in both languages and its rights, **Describe…**, **Rights…** (with `media.rights`) and
+  **Open in Files**. The sheet takes focus when it opens and closes with Escape.
+- **`Module.Media/rights`**: one file's rights (licence from a list, licence note, rights holder, source or agency,
+  credit requirement, usage restrictions, valid from, valid until as the last day). Editable with `media.rights`, read
+  only otherwise. Parameters `{ id }` (or `{ ids: [id] }`, or `{ file: { id } }`); result `{ changed: [id] }`. The
+  Describe dialog shows the rights read only, and its history names rights changes.
 - **`Module.Media/pick-asset`** provides `picker:asset`. Module dialogs come before the host's, so wherever Media is
   installed it is the asset picker DynamicFields, ContentDesigner and the others open. It takes the same parameters as
   Storage's `Module.Storage/pick-files` (`multiple`, `selected`, `accept`, `folderId`, `publicOnly`) and answers the
   same way (`ids`, `items`, `files` with `publicUrl`). Each file also gets `media`: its texts and keywords, the
-  defaults a block may show. It refuses the files `pick-files` refuses (not virus-checked, infected, not accepted).
+  defaults a block may show, and `rights` (`licence`, `holder`, `source`, `creditRequired`, `restrictions`,
+  `validFrom`, `expiresAt`, `state` when picked). Picking an expired file is not refused here: a publish check comes
+  with MD3. It refuses the files `pick-files` refuses (not virus-checked, infected, not accepted).
   `accept` of images, videos or audio only also starts the search on that kind. **Browse folders…** opens Storage's
   picker with the same parameters and answers with its result. `suggestions` (names, such as a post's keywords) are
   offered as quick searches.
@@ -98,13 +111,14 @@ other modules"). Media uses four:
 - **`storage:search`**: the dialog `Module.Media/search` is a button above the explorer, **Search descriptions and
   keywords**, with "In this folder only" for the open folder. Choosing a file opens its folder in the explorer, with
   the file selected.
-- **`file-details` lookup**: the explorer's details pane shows the file's description, alt text, caption, credit and
-  keywords as read-only rows, in the user's language (falling back to the other one).
+- **`file-details` lookup**: the explorer's details pane shows the file's description, alt text, caption, credit,
+  keywords, licence, rights holder and rights end as read-only rows, in the user's language (falling back to the other one).
 
 ## Events
 
-- **Published**: `media.item-described.v1` (file id, version, changed fields) after each change, for Search,
-  Archiving and others.
+- **Published**: `media.item-described.v1` (file id, version, changed fields) after each change of texts or keywords,
+  for Search, Archiving and others; `media.rights-changed.v1` (file id, version, changed fields, licence, `validFrom`,
+  `expiresAt`, `previousExpiresAt`) after each change of rights, so a scheduler can plan expiry warnings (MD3).
 - **Subscribed**: Storage's `storage.item-deleted.v1`, `storage.item-restored.v1`, `storage.item-purged.v1` and
   `storage.file-versioned.v1`. A deleted file is hidden from search, a restored one comes back, and a purged one is
   removed with its history. A new version updates the file facts (name, type, size).
@@ -117,7 +131,9 @@ All names are in `UseCases/MediaEvents.cs`.
 | --- | --- |
 | M1 | Media items, the Describe dialog, bulk keywords, details rows, history, search API, events |
 | M2 | The Media page, search in the explorer, `Module.Media/pick-asset` returning a Storage-compatible result. Feeding Module.Search waits for that module |
-| M3 (this) | **Suggest with AI** in the Describe dialog, over Module.Ai's `media` capability: ar↔en translation of the texts, drafts of empty ones from the name, folders and post, keywords matched to Keywords; the user applies them, and nothing is saved on its own. Image captioning (a vision model) comes later |
+| M3 | **Suggest with AI** in the Describe dialog, over Module.Ai's `media` capability: ar↔en translation of the texts, drafts of empty ones from the name, folders and post, keywords matched to Keywords; the user applies them, and nothing is saved on its own. Image captioning (a vision model) comes later |
+| MD1b (this) | Rights: licence, rights holder, source, credit requirement, usage restrictions, valid from / expires at; `media.rights`; Rights dialog, sheet and search filters; `GET /rights/due` and `media.rights-changed.v1` for MD3 |
+| MD3 | Takedown and expiry: warnings before expiry and a work item at expiry (from `expiresAt`), a publish check refusing expired or withdrawn files, Withdraw… through Storage |
 | M4 | Content and ContentDesigner: pick-asset offers the post's keywords; media gives defaults, a block may override them |
 
 ## Building

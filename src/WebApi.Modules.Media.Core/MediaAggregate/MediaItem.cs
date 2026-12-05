@@ -23,6 +23,10 @@ public enum MediaKind
 /// other language. Alt text is separate from the description: it says what an image shows, for screen readers.</item>
 /// <item>Keywords are concept ids of Module.Keywords, with a snapshot of their Arabic and English names (for search
 /// and the details pane); the id is what counts.</item>
+/// <item>Rights (<see cref="Licence"/>, holder, source, credit, restrictions, validity) say under what terms the file
+/// may be used; only people with <c>media.rights</c> change them. <see cref="RightsLicence.Unknown"/> with no dates is
+/// "nobody recorded it". <see cref="RightsExpireAt"/> is the first instant the file may no longer be used, the date
+/// expiry warnings and takedowns are scheduled from.</item>
 /// <item>Every change bumps <see cref="Version"/> (a concurrency token) and leaves a <see cref="MediaChange"/>.</item>
 /// </list>
 /// </summary>
@@ -56,6 +60,26 @@ public sealed class MediaItem : AggregateRoot<Guid>, ITenantOwned
 
     public IReadOnlyList<MediaText> Texts => _texts;
     public IReadOnlyList<MediaKeyword> Keywords => _keywords;
+
+    /// <summary>Under what terms the file may be used; <see cref="RightsLicence.Unknown"/> until someone records it.</summary>
+    public RightsLicence Licence { get; private set; }
+    /// <summary>Free text about the licence (contract number, CC version, what "Other" means).</summary>
+    public string? LicenceNote { get; private set; }
+    /// <summary>Who holds the rights (photographer, agency, archive).</summary>
+    public string? RightsHolder { get; private set; }
+    /// <summary>Where the file came from (agency, feed, contributor).</summary>
+    public string? RightsSource { get; private set; }
+    /// <summary>The credit must be shown wherever the file is published; null: not recorded.</summary>
+    public bool? CreditRequired { get; private set; }
+    /// <summary>What the file may not be used for (regions, platforms, number of uses, embargo).</summary>
+    public string? UsageRestrictions { get; private set; }
+    /// <summary>The first instant the file may be used; null: from the start.</summary>
+    public DateTimeOffset? RightsValidFrom { get; private set; }
+    /// <summary>The first instant the file may no longer be used; null: no expiry recorded.</summary>
+    public DateTimeOffset? RightsExpireAt { get; private set; }
+
+    /// <summary>The rights as values (to compare and to answer).</summary>
+    public MediaRightsValues Rights => new(Licence, LicenceNote, RightsHolder, RightsSource, CreditRequired, UsageRestrictions, RightsValidFrom, RightsExpireAt);
 
     /// <summary>Every text, keyword name and the file name, normalised (<see cref="SearchText"/>): what search matches.</summary>
     public string SearchKey { get; private set; } = "";
@@ -149,6 +173,26 @@ public sealed class MediaItem : AggregateRoot<Guid>, ITenantOwned
         return changes;
     }
 
+    /// <summary>
+    /// Replaces the rights with what a rights manager saved. Returns what changed (empty: nothing, and the version stays).
+    /// </summary>
+    public IReadOnlyList<string> SetRights(MediaRightsValues values, string by, DateTimeOffset now)
+    {
+        var next = MediaRights.Checked(values);
+        var changes = MediaRights.Differences(Rights, next).ToList();
+        if (changes.Count == 0) return [];
+        Licence = next.Licence;
+        LicenceNote = next.LicenceNote;
+        RightsHolder = next.Holder;
+        RightsSource = next.Source;
+        CreditRequired = next.CreditRequired;
+        UsageRestrictions = next.Restrictions;
+        RightsValidFrom = next.ValidFrom;
+        RightsExpireAt = next.ExpiresAt;
+        Touch(by, now);
+        return changes;
+    }
+
     private List<string> SetKeywords(IEnumerable<KeywordValues> keywords)
     {
         var next = keywords.Where(k => k.ConceptId > 0).GroupBy(k => k.ConceptId).Select(g => g.First()).ToList();
@@ -187,6 +231,7 @@ public sealed class MediaItem : AggregateRoot<Guid>, ITenantOwned
         var parts = new List<string?> { FileName };
         foreach (var text in _texts) parts.AddRange([text.Description, text.AltText, text.Caption, text.Credit]);
         foreach (var keyword in _keywords) parts.AddRange([keyword.NameAr, keyword.NameEn]);
+        parts.AddRange([RightsHolder, RightsSource]);
         SearchKey = SearchText.Key(parts, SearchKeyLength);
         DetailsAr = MediaDetails.Json(this, "ar", DetailsLength);
         DetailsEn = MediaDetails.Json(this, "en", DetailsLength);

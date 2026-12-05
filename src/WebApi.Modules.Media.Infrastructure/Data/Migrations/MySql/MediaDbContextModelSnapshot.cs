@@ -139,6 +139,9 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                         .HasMaxLength(128)
                         .HasColumnType("varchar(128)");
 
+                    b.Property<bool?>("CreditRequired")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("DetailsAr")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -164,6 +167,31 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Licence")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Unknown");
+
+                    b.Property<string>("LicenceNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("RightsExpireAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RightsHolder")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("RightsSource")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("RightsValidFrom")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("SearchKey")
                         .IsRequired()
@@ -194,6 +222,10 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                         .HasMaxLength(128)
                         .HasColumnType("varchar(128)");
 
+                    b.Property<string>("UsageRestrictions")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
@@ -203,6 +235,10 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "FolderId");
+
+                    b.HasIndex("TenantId", "Licence");
+
+                    b.HasIndex("TenantId", "RightsExpireAt");
 
                     b.HasIndex("TenantId", "UploadedAt");
 

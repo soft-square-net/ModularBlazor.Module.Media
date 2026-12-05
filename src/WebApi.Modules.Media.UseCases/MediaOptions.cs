@@ -14,4 +14,7 @@ public sealed class MediaOptions
 
     /// <summary>How many concepts a search query may stand for (Keywords' matches for the words typed).</summary>
     public int MaxExpandedConcepts { get; set; } = 20;
+
+    /// <summary>How many days before their expiry a file's rights count as "expiring" (search filter, badges).</summary>
+    public int RightsWarningDays { get; set; } = 30;
 }

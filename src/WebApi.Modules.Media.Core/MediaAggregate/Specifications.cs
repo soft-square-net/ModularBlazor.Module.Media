@@ -25,7 +25,14 @@ public sealed record MediaFilter(
     DateTimeOffset? From,
     DateTimeOffset? To,
     string? UploadedBy,
-    Guid? FolderId);
+    Guid? FolderId,
+    RightsFilter? Rights = null);
+
+/// <summary>
+/// The rights part of a search: one state at <see cref="Now"/> (the same rules as <see cref="MediaRights.StateAt(RightsLicence, DateTimeOffset?, DateTimeOffset?, DateTimeOffset, TimeSpan)"/>,
+/// with <see cref="ExpiringBefore"/> = now + the warning period) and/or licences (any of them).
+/// </summary>
+public sealed record RightsFilter(RightsState? State, IReadOnlyList<RightsLicence> Licences, DateTimeOffset Now, DateTimeOffset ExpiringBefore);
 
 /// <summary>
 /// The candidates of a search, newest upload first: not deleted; every word in the search key, or (with
@@ -56,9 +63,30 @@ public sealed class MediaSearchSpec : Specification<MediaItem>
         if (filter.To is { } to) Query.Where(m => m.UploadedAt < to);
         if (!string.IsNullOrEmpty(filter.UploadedBy)) Query.Where(m => m.UploadedBy == filter.UploadedBy);
         if (filter.FolderId is { } folder) Query.Where(m => m.FolderId == folder);
-        Query.OrderByDescending(m => m.UploadedAt).ThenBy(m => m.Id).Skip(skip).Take(take)
-            .Include(m => m.Texts).Include(m => m.Keywords);
+        if (filter.Rights is { } rights)
+        {
+            if (rights.Licences.Count > 0) Query.Where(m => rights.Licences.Contains(m.Licence));
+            if (rights.State is { } state) Query.Where(StateIs(state, rights.Now, rights.ExpiringBefore));
+        }
+        // Expiring and expired files come soonest (or most recently) ended first: the order people act on them in.
+        if (filter.Rights?.State is RightsState.Expiring) Query.OrderBy(m => m.RightsExpireAt).ThenBy(m => m.Id);
+        else if (filter.Rights?.State is RightsState.Expired) Query.OrderByDescending(m => m.RightsExpireAt).ThenBy(m => m.Id);
+        else Query.OrderByDescending(m => m.UploadedAt).ThenBy(m => m.Id);
+        Query.Skip(skip).Take(take).Include(m => m.Texts).Include(m => m.Keywords);
     }
+
+    /// <summary>The items in a rights state at <paramref name="now"/>, in SQL (null dates written out, so every engine agrees).</summary>
+    public static Expression<Func<MediaItem, bool>> StateIs(RightsState state, DateTimeOffset now, DateTimeOffset expiringBefore) => state switch
+    {
+        RightsState.Expired => m => m.RightsExpireAt != null && m.RightsExpireAt <= now,
+        RightsState.NotYetValid => m => (m.RightsExpireAt == null || m.RightsExpireAt > now) && m.RightsValidFrom != null && m.RightsValidFrom > now,
+        RightsState.Expiring => m => (m.RightsValidFrom == null || m.RightsValidFrom <= now)
+                                     && m.RightsExpireAt != null && m.RightsExpireAt > now && m.RightsExpireAt <= expiringBefore,
+        RightsState.Unknown => m => (m.RightsValidFrom == null || m.RightsValidFrom <= now)
+                                    && (m.RightsExpireAt == null || m.RightsExpireAt > expiringBefore) && m.Licence == RightsLicence.Unknown,
+        _ => m => (m.RightsValidFrom == null || m.RightsValidFrom <= now)
+                  && (m.RightsExpireAt == null || m.RightsExpireAt > expiringBefore) && m.Licence != RightsLicence.Unknown,
+    };
 
     private static Expression<Func<MediaItem, bool>> And(Expression<Func<MediaItem, bool>> a, Expression<Func<MediaItem, bool>> b) =>
         Combine(a, b, Expression.AndAlso);
@@ -77,5 +105,20 @@ public sealed class MediaSearchSpec : Specification<MediaItem>
     private sealed class Rebind(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
     {
         protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
+    }
+}
+
+/// <summary>
+/// The items whose rights end in (<paramref name="after"/>, <paramref name="before"/>], soonest first, files in the
+/// recycle bin left out: what a scheduler warns about (MD3), and the "rights due" list. No access check: callers that
+/// answer a person filter the result through Storage.
+/// </summary>
+public sealed class RightsDueSpec : Specification<MediaItem>
+{
+    public RightsDueSpec(DateTimeOffset before, DateTimeOffset? after, int skip, int take)
+    {
+        Query.Where(m => !m.FileDeleted && m.RightsExpireAt != null && m.RightsExpireAt <= before);
+        if (after is { } from) Query.Where(m => m.RightsExpireAt > from);
+        Query.OrderBy(m => m.RightsExpireAt).ThenBy(m => m.Id).Skip(skip).Take(take);
     }
 }

@@ -16,6 +16,14 @@ public static class MediaDialogs
     public const string Describe = "Module.Media/describe";
 
     /// <summary>
+    /// One file's rights: licence, rights holder, source, credit requirement, usage restrictions, valid from and until.
+    /// Editable with <c>media.rights</c>, read only otherwise. Parameters <c>{ id }</c> (or <c>{ ids: [id] }</c>, or the
+    /// file handler parameters <c>{ file: { id } }</c>). Result <c>{ changed: [file id] }</c>; cancelled when nothing
+    /// was saved.
+    /// </summary>
+    public const string Rights = "Module.Media/rights";
+
+    /// <summary>
     /// Find a file by what was written about it. Parameters <c>{ folderId? }</c> (the open folder: offers "In this folder
     /// only"). Result <c>{ fileId, folderId }</c>, the chosen file. It provides Storage's <c>storage:search</c>, so the
     /// Files explorer shows it as a button and opens the chosen file's folder.
@@ -28,7 +36,8 @@ public static class MediaDialogs
     /// <c>{ multiple?, selected?, accept?, folderId?, publicOnly? }</c>, same result <c>{ ids, items: [{ id, text,
     /// thumbnailUrl, url }], files: [{ id, name, size, contentType, version, folderId, publicUrl }] }</c>), and adds
     /// what Media knows to each file: <c>files[].media = { texts: [{ language, description, altText, caption, credit }],
-    /// keywords: [{ id, nameAr, nameEn }] }</c>, the defaults a block may show (alt text, caption, credit).
+    /// keywords: [{ id, nameAr, nameEn }], rights: { licence, holder, source, creditRequired, restrictions, validFrom,
+    /// expiresAt, state } }</c>, the defaults a block may show (alt text, caption, credit) and the terms of use.
     /// Parameter <c>suggestions?: [names]</c>: keywords to search with first (a post's own keywords).
     /// </summary>
     public const string PickAsset = "Module.Media/pick-asset";

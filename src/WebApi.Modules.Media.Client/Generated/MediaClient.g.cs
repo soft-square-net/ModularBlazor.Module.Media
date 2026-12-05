@@ -66,11 +66,27 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Files by their descriptions, alt text, captions, credits, keywords (any label or synonym) and name; newest uploads first.
+        /// Replace a file's rights (licence, holder, source, credit requirement, restrictions, valid from, expires at); needs media.rights; version is the one you read (0: new).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="MediaApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<MediaDto> SetRightsAsync(System.Guid fileId, RightsRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Files you can see whose rights end before 'before' (default: now + the warning period) and after 'after' (default: none), soonest first; needs media.rights.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<RightsDueDto>> RightsDueAsync(System.DateTimeOffset? before = null, System.DateTimeOffset? after = null, int? skip = null, int? take = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Files by their descriptions, alt text, captions, credits, keywords (any label or synonym), name and rights state or licence; newest uploads first.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, RightsState? rights = null, System.Collections.Generic.IEnumerable<RightsLicence>? licences = null, int? expiringDays = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -440,11 +456,189 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Files by their descriptions, alt text, captions, credits, keywords (any label or synonym) and name; newest uploads first.
+        /// Replace a file's rights (licence, holder, source, credit requirement, restrictions, valid from, expires at); needs media.rights; version is the one you read (0: new).
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="MediaApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<MediaDto> SetRightsAsync(System.Guid fileId, RightsRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (fileId == null)
+                throw new System.ArgumentNullException("fileId");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("PUT");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/media/files/{fileId}/rights"
+                    urlBuilder_.Append("api/media/files/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(fileId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/rights");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<MediaDto>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new MediaApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new MediaApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Files you can see whose rights end before 'before' (default: now + the warning period) and after 'after' (default: none), soonest first; needs media.rights.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<RightsDueDto>> RightsDueAsync(System.DateTimeOffset? before = null, System.DateTimeOffset? after = null, int? skip = null, int? take = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/media/rights/due"
+                    urlBuilder_.Append("api/media/rights/due");
+                    urlBuilder_.Append('?');
+                    if (before != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("before")).Append('=').Append(System.Uri.EscapeDataString(before.Value.ToString("s", System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (after != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("after")).Append('=').Append(System.Uri.EscapeDataString(after.Value.ToString("s", System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (skip != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("skip")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(skip, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (take != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("take")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(take, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.Generic.IReadOnlyList<RightsDueDto>>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new MediaApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new MediaApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Files by their descriptions, alt text, captions, credits, keywords (any label or synonym), name and rights state or licence; newest uploads first.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, RightsState? rights = null, System.Collections.Generic.IEnumerable<RightsLicence>? licences = null, int? expiringDays = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -499,6 +693,18 @@ namespace soft.square.net.WebApi.Modules.Media.Client
                     if (publicOnly != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("publicOnly")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(publicOnly, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (rights != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("rights")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(rights, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (licences != null)
+                    {
+                            foreach (var item_ in licences) { urlBuilder_.Append(System.Uri.EscapeDataString("licences")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append('&'); }
+                    }
+                    if (expiringDays != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("expiringDays")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(expiringDays, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -893,6 +1099,9 @@ namespace soft.square.net.WebApi.Modules.Media.Client
         [System.Text.Json.Serialization.JsonPropertyName("thumbnailUrl")]
         public string? ThumbnailUrl { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("rights")]
+        public MediaRightsDto? Rights { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -978,6 +1187,99 @@ namespace soft.square.net.WebApi.Modules.Media.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MediaRightsDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("licence")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RightsLicence>))]
+        public RightsLicence Licence { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("licenceNote")]
+        public string? LicenceNote { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("holder")]
+        public string? Holder { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source")]
+        public string? Source { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("creditRequired")]
+        public bool? CreditRequired { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("restrictions")]
+        public string? Restrictions { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("validFrom")]
+        public System.DateTimeOffset? ValidFrom { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
+        public System.DateTimeOffset? ExpiresAt { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("state")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RightsState>))]
+        public RightsState State { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("daysLeft")]
+        public int? DaysLeft { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("canManage")]
+        public bool CanManage { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MediaRightsValues
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("licence")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RightsLicence>))]
+        public RightsLicence Licence { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("licenceNote")]
+        public string? LicenceNote { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("holder")]
+        public string? Holder { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("source")]
+        public string? Source { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("creditRequired")]
+        public bool? CreditRequired { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("restrictions")]
+        public string? Restrictions { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("validFrom")]
+        public System.DateTimeOffset? ValidFrom { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
+        public System.DateTimeOffset? ExpiresAt { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class MediaTextDto
     {
 
@@ -1036,6 +1338,127 @@ namespace soft.square.net.WebApi.Modules.Media.Client
             get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
             set { _additionalProperties = value; }
         }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class RightsDueDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.Guid FileId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileName")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string FileName { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MediaKind>))]
+        public MediaKind Kind { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("licence")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RightsLicence>))]
+        public RightsLicence Licence { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("holder")]
+        public string? Holder { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset ExpiresAt { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("state")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<RightsState>))]
+        public RightsState State { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("version")]
+        public int Version { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum RightsLicence
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Unknown")]
+        Unknown = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Own")]
+        Own = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Agency")]
+        Agency = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"CcBy")]
+        CcBy = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"CcBySa")]
+        CcBySa = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"PublicDomain")]
+        PublicDomain = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Licensed")]
+        Licensed = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Other")]
+        Other = 7,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class RightsRequest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("version")]
+        public int Version { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("rights")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public MediaRightsValues Rights { get; set; } = new MediaRightsValues();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum RightsState
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Unknown")]
+        Unknown = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Valid")]
+        Valid = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Expiring")]
+        Expiring = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Expired")]
+        Expired = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"NotYetValid")]
+        NotYetValid = 4,
 
     }
 

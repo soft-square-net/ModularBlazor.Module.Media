@@ -144,6 +144,9 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
 
+                    b.Property<bool?>("CreditRequired")
+                        .HasColumnType("BOOLEAN");
+
                     b.Property<string>("DetailsAr")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -169,6 +172,31 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("Licence")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)")
+                        .HasDefaultValue("Unknown");
+
+                    b.Property<string>("LicenceNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<DateTimeOffset?>("RightsExpireAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("RightsHolder")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("RightsSource")
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<DateTimeOffset?>("RightsValidFrom")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
                     b.Property<string>("SearchKey")
                         .IsRequired()
@@ -199,6 +227,10 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
 
+                    b.Property<string>("UsageRestrictions")
+                        .HasMaxLength(2000)
+                        .HasColumnType("NVARCHAR2(2000)");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("NUMBER(10)");
@@ -208,6 +240,10 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "FolderId");
+
+                    b.HasIndex("TenantId", "Licence");
+
+                    b.HasIndex("TenantId", "RightsExpireAt");
 
                     b.HasIndex("TenantId", "UploadedAt");
 

@@ -53,4 +53,46 @@ public sealed class EfRepositoryMedia : IDisposable
         (await items.ListAsync(new MediaSearchSpec(Filter("cairo", expanded: [2]), 0, 10), Ct)).Select(i => i.Id).ShouldBe([river.Id]);
         (await items.ListAsync(new MediaSearchSpec(Filter(concepts: [1], kinds: [MediaKind.Image]), 0, 10), Ct)).Select(i => i.Id).ShouldBe([tower.Id]);
     }
+
+    [Fact]
+    public async Task StoresRightsAndFiltersByStateAndExpiryInSql()
+    {
+        var month = TimeSpan.FromDays(30);
+        async Task<MediaItem> WithRights(string name, RightsLicence licence, int? endsInDays, int? startsInDays = null)
+        {
+            var item = await AddAsync(name, "photo", []);
+            await using var context = _database.For("acme");
+            var repository = new EfRepository<MediaItem>(context);
+            var stored = (await repository.ListAsync(new MediaByIdsSpec([item.Id]), Ct)).Single();
+            stored.SetRights(new(licence, "note", "AFP", "wire", true, "no TV",
+                startsInDays is { } s ? Now.AddDays(s) : null, endsInDays is { } e ? Now.AddDays(e) : null), "rights", Now);
+            await repository.UpdateAsync(stored, Ct);
+            return stored;
+        }
+        var soon = await WithRights("soon.jpg", RightsLicence.Agency, 5);
+        var gone = await WithRights("gone.jpg", RightsLicence.Licensed, -2);
+        var later = await WithRights("later.jpg", RightsLicence.Own, 90);
+        var future = await WithRights("future.jpg", RightsLicence.Licensed, 90, startsInDays: 3);
+        var unknown = await AddAsync("unknown.jpg", "photo", []);
+
+        await using var read = _database.For("acme");
+        var items = new EfRepository<MediaItem>(read);
+        var back = (await items.ListAsync(new MediaByIdsSpec([soon.Id]), Ct)).Single();
+        back.Rights.ShouldBe(soon.Rights);
+        back.CreditRequired.ShouldBe(true);
+
+        async Task<IEnumerable<Guid>> State(RightsState state) =>
+            (await items.ListAsync(new MediaSearchSpec(Filter() with { Rights = new RightsFilter(state, [], Now, Now + month) }, 0, 10), Ct)).Select(i => i.Id);
+
+        (await State(RightsState.Expiring)).ShouldBe([soon.Id]);
+        (await State(RightsState.Expired)).ShouldBe([gone.Id]);
+        (await State(RightsState.NotYetValid)).ShouldBe([future.Id]);
+        (await State(RightsState.Valid)).ShouldBe([later.Id]);
+        (await State(RightsState.Unknown)).ShouldBe([unknown.Id]); // an item never given rights: the column default
+        (await items.ListAsync(new MediaSearchSpec(Filter() with { Rights = new RightsFilter(null, [RightsLicence.Licensed], Now, Now + month) }, 0, 10), Ct))
+            .Select(i => i.Id).ShouldBe([gone.Id, future.Id], ignoreOrder: true);
+
+        (await items.ListAsync(new RightsDueSpec(Now + month, null, 0, 10), Ct)).Select(i => i.Id).ShouldBe([gone.Id, soon.Id]);
+        (await items.ListAsync(new RightsDueSpec(Now.AddDays(100), Now, 0, 10), Ct)).Select(i => i.Id).ShouldBe([soon.Id, later.Id, future.Id], ignoreOrder: true);
+    }
 }

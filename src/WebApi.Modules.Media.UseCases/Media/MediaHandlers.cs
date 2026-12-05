@@ -47,7 +47,8 @@ internal static class MediaRules
 /// </summary>
 public sealed record GetMediaQuery(IReadOnlyList<Guid> FileIds) : IQuery<Result<IReadOnlyList<MediaDto>>>;
 
-public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles storage) : IQueryHandler<GetMediaQuery, Result<IReadOnlyList<MediaDto>>>
+public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles storage, IAccessScopes access, TimeProvider clock, IOptions<MediaOptions> options)
+    : IQueryHandler<GetMediaQuery, Result<IReadOnlyList<MediaDto>>>
 {
     public async ValueTask<Result<IReadOnlyList<MediaDto>>> Handle(GetMediaQuery query, CancellationToken ct)
     {
@@ -58,6 +59,7 @@ public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles 
         var files = (await storage.GetAsync(ids, ct)).Where(f => f.CanRead).ToDictionary(f => f.Facts.Id);
         if (files.Count == 0) return Result<IReadOnlyList<MediaDto>>.Success([]);
         var known = (await items.ListAsync(new MediaByIdsSpec([.. files.Keys]), ct)).ToDictionary(i => i.Id);
+        var rights = await RightsView.ForAsync(access, clock, options.Value, ct);
 
         var refreshed = false;
         var result = new List<MediaDto>(files.Count);
@@ -67,9 +69,9 @@ public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles 
             if (known.TryGetValue(id, out var item))
             {
                 refreshed |= item.SyncFile(file.Facts);
-                result.Add(MediaDto.From(item, file.CanEdit).With(file));
+                result.Add(MediaDto.From(item, file.CanEdit, rights).With(file));
             }
-            else result.Add(MediaDto.Blank(file));
+            else result.Add(MediaDto.Blank(file, rights));
         }
         if (refreshed) await items.SaveChangesAsync(ct);
         return result;
@@ -85,7 +87,7 @@ public sealed record DescribeMediaCommand(Guid FileId, int Version, IReadOnlyLis
 
 public sealed class DescribeMediaHandler(
     IRepository<MediaItem> items, IStorageFiles storage, IConceptDirectory concepts, IMediaHistory history,
-    IIntegrationEvents events, IAccessScopes access, TimeProvider clock) : ICommandHandler<DescribeMediaCommand, Result<MediaDto>>
+    IIntegrationEvents events, IAccessScopes access, TimeProvider clock, IOptions<MediaOptions> options) : ICommandHandler<DescribeMediaCommand, Result<MediaDto>>
 {
     public async ValueTask<Result<MediaDto>> Handle(DescribeMediaCommand command, CancellationToken ct)
     {
@@ -107,12 +109,13 @@ public sealed class DescribeMediaHandler(
         item ??= MediaItem.Create(file.Facts, me, now);
         item.SyncFile(file.Facts);
         var changes = item.Describe(command.Texts ?? [], keywords, me, now);
-        if (changes.Count == 0) return MediaDto.From(item, true).With(file);
+        var rights = await RightsView.ForAsync(access, clock, options.Value, ct);
+        if (changes.Count == 0) return MediaDto.From(item, true, rights).With(file);
 
         MediaRules.Record(item, changes, me, now, history, events);
         if (isNew) await items.AddAsync(item, ct);
         else await items.UpdateAsync(item, ct);
-        return MediaDto.From(item, true).With(file);
+        return MediaDto.From(item, true, rights).With(file);
     }
 }
 
@@ -188,7 +191,9 @@ public sealed class MediaHistoryHandler(IReadRepository<MediaChange> changes, IS
 /// ignored), or a Keywords concept it names (any label or synonym, so "Cairo" finds files tagged القاهرة).
 /// <paramref name="ConceptIds"/> must all be keywords of the file. <paramref name="UploadedBy"/>: a user id, or
 /// <c>me</c> for the caller. <paramref name="PublicOnly"/>: only files in public folders (for published pages).
-/// Newest uploads first.
+/// <paramref name="Rights"/>: files whose rights are in that state now (<c>Expiring</c>: ending within
+/// <paramref name="ExpiringDays"/>, default the <c>RightsWarningDays</c> setting); <paramref name="Licences"/>: files
+/// under any of these licences. Newest uploads first; expiring files soonest first, expired ones latest ended first.
 /// </summary>
 public sealed record SearchMediaQuery(
     string? Q = null,
@@ -200,13 +205,17 @@ public sealed record SearchMediaQuery(
     Guid? FolderId = null,
     int Skip = 0,
     int Take = 20,
-    bool PublicOnly = false) : IQuery<Result<MediaPage>>
+    bool PublicOnly = false,
+    RightsState? Rights = null,
+    IReadOnlyList<RightsLicence>? Licences = null,
+    int? ExpiringDays = null) : IQuery<Result<MediaPage>>
 {
     /// <summary>The <see cref="UploadedBy"/> that means the caller.</summary>
     public const string Me = "me";
 }
 
-public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorageFiles storage, IConceptDirectory concepts, IOptions<MediaOptions> options, IAccessScopes access)
+public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorageFiles storage, IConceptDirectory concepts, IOptions<MediaOptions> options,
+    IAccessScopes access, TimeProvider clock)
     : IQueryHandler<SearchMediaQuery, Result<MediaPage>>
 {
     /// <summary>Candidates read per round; the rounds stop after <see cref="MaxRounds"/> (a page may then be short, HasMore true).</summary>
@@ -226,10 +235,21 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
             uploadedBy = me;
         }
 
+        if (query.ExpiringDays is < 0 or > 3650)
+            return Result<MediaPage>.Invalid(new ValidationError("expiringDays", "Ask for 0 to 3650 days."));
+        if (query.Rights is { } asked && !Enum.IsDefined(asked))
+            return Result<MediaPage>.Invalid(new ValidationError("rights", "Unknown rights state."));
+
+        var view = await RightsView.ForAsync(access, clock, options.Value, ct);
+        if (query.ExpiringDays is { } days) view = view with { Warning = TimeSpan.FromDays(days) };
+        var licences = (query.Licences ?? []).Distinct().ToList();
+        var rightsFilter = query.Rights is null && licences.Count == 0 ? null
+            : new RightsFilter(query.Rights, licences, view.Now, view.Now + view.Warning);
+
         var words = SearchText.Words(query.Q);
         var expanded = words.Count > 0 ? await concepts.MatchAsync(query.Q!.Trim(), options.Value.MaxExpandedConcepts, ct) : [];
         var filter = new MediaFilter(words, [.. (query.ConceptIds ?? []).Distinct()], expanded, [.. (query.Kinds ?? []).Distinct()],
-            query.From, query.To, uploadedBy, query.FolderId);
+            query.From, query.To, uploadedBy, query.FolderId, rightsFilter);
 
         var visible = new List<MediaDto>();
         var toSkip = query.Skip;
@@ -247,12 +267,86 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
                 if (query.PublicOnly && file.PublicPath is null) continue;
                 if (toSkip > 0) { toSkip--; continue; }
                 if (visible.Count == take) { more = true; break; }
-                visible.Add(MediaDto.From(item, file.CanEdit).With(file));
+                visible.Add(MediaDto.From(item, file.CanEdit, view).With(file));
             }
             if (more || batch.Count < Batch) break;
             if (round == MaxRounds - 1) more = true; // stopped early: there may be more
         }
         return new MediaPage(visible, query.Skip, take, more);
+    }
+}
+
+/// <summary>
+/// Record or change a file's rights (licence, holder, source, credit requirement, usage restrictions, validity),
+/// replacing what was there. Needs <c>media.rights</c> and a file the caller can see in Storage (Write extended
+/// attributes are not needed: rights are Media's, not the file's). <paramref name="Version"/> is the version the
+/// editor read (0 for a file nobody described yet). Leaves a history row and publishes <c>media.rights-changed.v1</c>.
+/// </summary>
+public sealed record SetRightsCommand(Guid FileId, int Version, MediaRightsValues Rights) : ICommand<Result<MediaDto>>;
+
+public sealed class SetRightsHandler(
+    IRepository<MediaItem> items, IStorageFiles storage, IMediaHistory history, IIntegrationEvents events, IAccessScopes access,
+    TimeProvider clock, IOptions<MediaOptions> options) : ICommandHandler<SetRightsCommand, Result<MediaDto>>
+{
+    public const string NoRight = "You may not change files' rights (media.rights).";
+
+    public async ValueTask<Result<MediaDto>> Handle(SetRightsCommand command, CancellationToken ct)
+    {
+        if (access.UserId is not { Length: > 0 } me) return Result<MediaDto>.Unauthorized("Sign in first.");
+        var view = await RightsView.ForAsync(access, clock, options.Value, ct);
+        if (!view.CanManage) return Result<MediaDto>.Forbidden(NoRight);
+        var file = (await storage.GetAsync([command.FileId], ct)).FirstOrDefault(f => f.IsFile && f.Facts.Id == command.FileId);
+        if (file is null || !file.CanRead) return Result<MediaDto>.NotFound(MediaRules.NotFound(command.FileId));
+
+        var item = (await items.ListAsync(new MediaByIdsSpec([command.FileId]), ct)).FirstOrDefault();
+        var current = item?.Version ?? 0;
+        if (current != command.Version)
+            return Result<MediaDto>.Conflict($"Someone changed this file meanwhile (version {current}, you read {command.Version}). Reload and try again.");
+
+        var now = view.Now;
+        var isNew = item is null;
+        item ??= MediaItem.Create(file.Facts, me, now);
+        item.SyncFile(file.Facts);
+        var before = item.RightsExpireAt;
+        var changes = item.SetRights(command.Rights, me, now);
+        if (changes.Count == 0) return MediaDto.From(item, file.CanEdit, view).With(file);
+
+        history.Add(new MediaChange(item.Id, item.Version, changes, me, now));
+        events.Publish(MediaEvents.RightsChanged,
+            new MediaRightsChanged(item.Id, item.Version, changes, item.Licence.ToString(), item.RightsValidFrom, item.RightsExpireAt, before),
+            MediaEvents.FileSubject(item.Id));
+        if (isNew) await items.AddAsync(item, ct);
+        else await items.UpdateAsync(item, ct);
+        return MediaDto.From(item, file.CanEdit, view).With(file);
+    }
+}
+
+/// <summary>
+/// The files whose rights end before <paramref name="Before"/> (default: now + the warning period) and after
+/// <paramref name="After"/> (default: none, so expired ones are included), soonest first, that the caller can see.
+/// For people with <c>media.rights</c>.
+/// </summary>
+public sealed record RightsDueQuery(DateTimeOffset? Before = null, DateTimeOffset? After = null, int Skip = 0, int Take = 50)
+    : IQuery<Result<IReadOnlyList<RightsDueDto>>>;
+
+public sealed class RightsDueHandler(IReadRepository<MediaItem> items, IStorageFiles storage, IAccessScopes access, TimeProvider clock,
+    IOptions<MediaOptions> options) : IQueryHandler<RightsDueQuery, Result<IReadOnlyList<RightsDueDto>>>
+{
+    public async ValueTask<Result<IReadOnlyList<RightsDueDto>>> Handle(RightsDueQuery query, CancellationToken ct)
+    {
+        if (query.Take < 1 || query.Take > options.Value.MaxPageSize || query.Skip < 0)
+            return Result<IReadOnlyList<RightsDueDto>>.Invalid(new ValidationError("take", $"Ask for 1 to {options.Value.MaxPageSize} results from a skip of 0 or more."));
+        var view = await RightsView.ForAsync(access, clock, options.Value, ct);
+        if (!view.CanManage) return Result<IReadOnlyList<RightsDueDto>>.Forbidden(SetRightsHandler.NoRight);
+
+        var before = query.Before ?? view.Now + view.Warning;
+        var rows = await items.ListAsync(new RightsDueSpec(before, query.After, query.Skip, query.Take), ct);
+        if (rows.Count == 0) return Result<IReadOnlyList<RightsDueDto>>.Success([]);
+        var visible = (await storage.GetAsync([.. rows.Select(r => r.Id)], ct)).Where(f => f.CanRead).Select(f => f.Facts.Id).ToHashSet();
+        return rows.Where(r => visible.Contains(r.Id))
+            .Select(r => new RightsDueDto(r.Id, r.FileName, r.Kind, r.Licence, r.RightsHolder, r.RightsExpireAt!.Value,
+                MediaRights.StateAt(r, view.Now, view.Warning), r.Version))
+            .ToList();
     }
 }
 

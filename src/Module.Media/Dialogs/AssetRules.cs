@@ -1,4 +1,5 @@
 using System.Text.Json;
+using soft.square.net.Module.Media.Rights;
 using soft.square.net.WebApi.Modules.Media.Client;
 
 namespace soft.square.net.Module.Media.Dialogs;
@@ -91,6 +92,18 @@ public static class AssetRules
             {
                 texts = c.Texts.Select(t => new { language = t.Language, description = t.Description, altText = t.AltText, caption = t.Caption, credit = t.Credit }).ToArray(),
                 keywords = c.Keywords.Select(k => new { id = k.ConceptId, nameAr = k.NameAr, nameEn = k.NameEn }).ToArray(),
+                // The terms the file may be used under (state at the time it was picked); expiresAt: the first instant it may not.
+                rights = new
+                {
+                    licence = RightsTexts.Of(c).Licence.ToString(),
+                    holder = RightsTexts.Of(c).Holder,
+                    source = RightsTexts.Of(c).Source,
+                    creditRequired = RightsTexts.Of(c).CreditRequired,
+                    restrictions = RightsTexts.Of(c).Restrictions,
+                    validFrom = RightsTexts.Of(c).ValidFrom,
+                    expiresAt = RightsTexts.Of(c).ExpiresAt,
+                    state = RightsTexts.Of(c).State.ToString(),
+                },
             },
         }).ToArray(),
     };

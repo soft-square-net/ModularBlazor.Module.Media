@@ -49,6 +49,24 @@
       <label class="md-inline">@L["Uploaded from"] <input class="md-input" type="date" @bind="_from" @bind:after="SearchAsync" /></label>
       <label class="md-inline">@L["to"] <input class="md-input" type="date" @bind="_to" @bind:after="SearchAsync" /></label>
       <label class="md-check"><input type="checkbox" @bind="_mine" @bind:after="SearchAsync" /> @L["Uploaded by me"]</label>
+      <label class="md-inline">@L["Rights"]
+        <select class="md-input" @bind="_rights" @bind:after="SearchAsync">
+          <option value="">@L["Any"]</option>
+          @foreach (var state in RightsTexts.States)
+          {
+            <option value="@state">@StateFilterText(state)</option>
+          }
+        </select>
+      </label>
+      <label class="md-inline">@L["Licence"]
+        <select class="md-input" @bind="_licence" @bind:after="SearchAsync">
+          <option value="">@L["Any"]</option>
+          @foreach (var licence in RightsTexts.Licences)
+          {
+            <option value="@licence">@RightsTexts.Licence(L, licence)</option>
+          }
+        </select>
+      </label>
       @if (FolderId is not null)
       {
         <label class="md-check"><input type="checkbox" @bind="_inFolder" @bind:after="SearchAsync" /> @L["In this folder only"]</label>
@@ -91,6 +109,10 @@
               }
             </span>
             <span class="md-card-name" dir="auto">@f.FileName</span>
+            @if (RightsTexts.BadgeClass(RightsTexts.Of(f).State) is { } badge)
+            {
+              <span class="md-chip md-chip--small @badge">@RightsTexts.State(L, RightsTexts.Of(f).State)</span>
+            }
             @if (DescriptionOf(f) is { } description)
             {
               <span class="md-card-text md-muted" dir="auto">@description</span>
