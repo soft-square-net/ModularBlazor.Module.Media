@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Media.Core.MediaAggregate;
+using soft.square.net.WebApi.Modules.Media.UseCases.Takedown;
 
 namespace soft.square.net.WebApi.Modules.Media.UseCases.Media;
 
@@ -47,7 +48,8 @@ internal static class MediaRules
 /// </summary>
 public sealed record GetMediaQuery(IReadOnlyList<Guid> FileIds) : IQuery<Result<IReadOnlyList<MediaDto>>>;
 
-public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles storage, IAccessScopes access, TimeProvider clock, IOptions<MediaOptions> options)
+public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles storage, IAccessScopes access, TimeProvider clock, IOptions<MediaOptions> options,
+    TakedownStates takedown)
     : IQueryHandler<GetMediaQuery, Result<IReadOnlyList<MediaDto>>>
 {
     public async ValueTask<Result<IReadOnlyList<MediaDto>>> Handle(GetMediaQuery query, CancellationToken ct)
@@ -74,7 +76,7 @@ public sealed class GetMediaHandler(IRepository<MediaItem> items, IStorageFiles 
             else result.Add(MediaDto.Blank(file, rights));
         }
         if (refreshed) await items.SaveChangesAsync(ct);
-        return result;
+        return Result<IReadOnlyList<MediaDto>>.Success(await takedown.ApplyAsync(result, rights, ct));
     }
 }
 
@@ -193,7 +195,8 @@ public sealed class MediaHistoryHandler(IReadRepository<MediaChange> changes, IS
 /// <c>me</c> for the caller. <paramref name="PublicOnly"/>: only files in public folders (for published pages).
 /// <paramref name="Rights"/>: files whose rights are in that state now (<c>Expiring</c>: ending within
 /// <paramref name="ExpiringDays"/>, default the <c>RightsWarningDays</c> setting); <paramref name="Licences"/>: files
-/// under any of these licences. Newest uploads first; expiring files soonest first, expired ones latest ended first.
+/// under any of these licences. <paramref name="Withdrawn"/>: true, only files withdrawn (whole, or a version); false,
+/// leave out what is withdrawn now (what pickers ask); null, both. Newest uploads first; expiring files soonest first, expired ones latest ended first.
 /// </summary>
 public sealed record SearchMediaQuery(
     string? Q = null,
@@ -208,14 +211,15 @@ public sealed record SearchMediaQuery(
     bool PublicOnly = false,
     RightsState? Rights = null,
     IReadOnlyList<RightsLicence>? Licences = null,
-    int? ExpiringDays = null) : IQuery<Result<MediaPage>>
+    int? ExpiringDays = null,
+    bool? Withdrawn = null) : IQuery<Result<MediaPage>>
 {
     /// <summary>The <see cref="UploadedBy"/> that means the caller.</summary>
     public const string Me = "me";
 }
 
 public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorageFiles storage, IConceptDirectory concepts, IOptions<MediaOptions> options,
-    IAccessScopes access, TimeProvider clock)
+    IAccessScopes access, TimeProvider clock, TakedownStates takedown)
     : IQueryHandler<SearchMediaQuery, Result<MediaPage>>
 {
     /// <summary>Candidates read per round; the rounds stop after <see cref="MaxRounds"/> (a page may then be short, HasMore true).</summary>
@@ -251,6 +255,21 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
         var filter = new MediaFilter(words, [.. (query.ConceptIds ?? []).Distinct()], expanded, [.. (query.Kinds ?? []).Distinct()],
             query.From, query.To, uploadedBy, query.FolderId, rightsFilter);
 
+        // Withdrawn files: only those, or without them. A withdrawn version hides its file only while it is the current one.
+        var versionGone = new HashSet<Guid>();
+        if (query.Withdrawn is true)
+        {
+            var only = await takedown.WithdrawnIdsAsync(wholeFileOnly: false, ct);
+            if (only.Count == 0) return new MediaPage([], query.Skip, take, false);
+            filter = filter with { OnlyIds = only };
+        }
+        else if (query.Withdrawn is false)
+        {
+            var whole = await takedown.WithdrawnIdsAsync(wholeFileOnly: true, ct);
+            filter = filter with { ExceptIds = whole };
+            versionGone = [.. (await takedown.WithdrawnIdsAsync(wholeFileOnly: false, ct)).Except(whole)];
+        }
+
         var visible = new List<MediaDto>();
         var toSkip = query.Skip;
         var offset = 0;
@@ -261,9 +280,15 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
             offset += batch.Count;
             if (batch.Count == 0) break;
             var files = (await storage.GetAsync([.. batch.Select(b => b.Id)], ct)).Where(f => f.CanRead).ToDictionary(f => f.Facts.Id);
+            // The files of this round whose current version is the withdrawn one.
+            var hidden = new HashSet<Guid>();
+            var suspects = batch.Where(b => versionGone.Contains(b.Id) && files.ContainsKey(b.Id))
+                .Select(b => MediaDto.From(b, false, view).With(files[b.Id])).ToList();
+            if (suspects.Count > 0)
+                hidden = [.. (await takedown.ApplyAsync(suspects, view, ct)).Where(f => f.Takedown.CurrentVersionWithdrawn).Select(f => f.FileId)];
             foreach (var item in batch)
             {
-                if (!files.TryGetValue(item.Id, out var file)) continue;
+                if (!files.TryGetValue(item.Id, out var file) || hidden.Contains(item.Id)) continue;
                 if (query.PublicOnly && file.PublicPath is null) continue;
                 if (toSkip > 0) { toSkip--; continue; }
                 if (visible.Count == take) { more = true; break; }
@@ -272,7 +297,7 @@ public sealed class SearchMediaHandler(IReadRepository<MediaItem> items, IStorag
             if (more || batch.Count < Batch) break;
             if (round == MaxRounds - 1) more = true; // stopped early: there may be more
         }
-        return new MediaPage(visible, query.Skip, take, more);
+        return new MediaPage(await takedown.ApplyAsync(visible, view, ct), query.Skip, take, more);
     }
 }
 
@@ -286,7 +311,7 @@ public sealed record SetRightsCommand(Guid FileId, int Version, MediaRightsValue
 
 public sealed class SetRightsHandler(
     IRepository<MediaItem> items, IStorageFiles storage, IMediaHistory history, IIntegrationEvents events, IAccessScopes access,
-    TimeProvider clock, IOptions<MediaOptions> options) : ICommandHandler<SetRightsCommand, Result<MediaDto>>
+    TimeProvider clock, IOptions<MediaOptions> options, RightsReminders reminders) : ICommandHandler<SetRightsCommand, Result<MediaDto>>
 {
     public const string NoRight = "You may not change files' rights (media.rights).";
 
@@ -315,6 +340,8 @@ public sealed class SetRightsHandler(
         events.Publish(MediaEvents.RightsChanged,
             new MediaRightsChanged(item.Id, item.Version, changes, item.Licence.ToString(), item.RightsValidFrom, item.RightsExpireAt, before),
             MediaEvents.FileSubject(item.Id));
+        // A new end: the reminders about the old one are done (the expiry job raises new ones).
+        if (before != item.RightsExpireAt) await reminders.CloseAsync(item.Id, null, ct);
         if (isNew) await items.AddAsync(item, ct);
         else await items.UpdateAsync(item, ct);
         return MediaDto.From(item, file.CanEdit, view).With(file);
@@ -354,7 +381,7 @@ public sealed class RightsDueHandler(IReadRepository<MediaItem> items, IStorageF
 /// Storage's events: a file in the recycle bin (or purged) leaves search; a restored one comes back. Only items Media
 /// already has are touched. Saved by the platform with the inbox row.
 /// </summary>
-public sealed class StorageEventsHandler(IRepository<MediaItem> items) : IIntegrationEventHandler
+public sealed class StorageEventsHandler(IRepository<MediaItem> items, RightsReminders reminders) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -363,6 +390,7 @@ public sealed class StorageEventsHandler(IRepository<MediaItem> items) : IIntegr
         if (data is null || !string.Equals(data.Kind, "File", StringComparison.OrdinalIgnoreCase)) return;
         var item = await items.GetByIdAsync(data.ItemId, ct);
         if (item is null) return;
+        if (envelope.Type != MediaEvents.StorageRestored) await reminders.CloseAsync(data.ItemId, null, ct);
         if (envelope.Type == MediaEvents.StorageRestored) item.MarkFileRestored();
         else item.MarkFileDeleted();
     }

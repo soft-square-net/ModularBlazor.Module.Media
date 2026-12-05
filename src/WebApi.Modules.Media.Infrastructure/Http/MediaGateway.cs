@@ -23,6 +23,9 @@ public sealed class MediaGateway(IHttpClientFactory clients, IHttpContextAccesso
     public string? TenantId =>
         accessor.HttpContext?.Request.Headers[TenancyNames.Header].ToString() is { Length: > 0 } header ? header : tenant.TenantId;
 
+    /// <summary>There is a caller's token to forward (a request, not a job).</summary>
+    public bool HasCaller => accessor.HttpContext?.Request.Headers.Authorization.ToString() is { Length: > 0 };
+
     public HttpClient Client()
     {
         var http = clients.CreateClient(ClientName);

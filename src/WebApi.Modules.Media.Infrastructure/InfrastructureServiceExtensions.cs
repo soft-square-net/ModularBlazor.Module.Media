@@ -1,4 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.Media.Infrastructure.Clock;
+using soft.square.net.WebApi.Modules.Media.UseCases.Takedown;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Media.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Media.Infrastructure.Http;
@@ -28,6 +31,15 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<MediaGateway>();
         services.AddScoped<IStorageFiles, StorageFiles>();
         services.AddScoped<IConceptDirectory, KeywordsConcepts>();
+
+        // Takedowns: Storage's withdraw routes and Content's posts, and the daily expiry job.
+        services.AddHttpClient(nameof(MediaServiceToken), http => http.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<MediaServiceToken>();
+        services.AddScoped<IStorageWithdrawals, StorageWithdrawals>();
+        services.AddScoped<IPostSource, ContentPosts>();
+        services.AddSingleton<ExpiryTenants>();
+        services.AddSingleton<ITenantInitializer>(p => p.GetRequiredService<ExpiryTenants>());
+        services.AddHostedService<ExpiryClock>();
         return services;
     }
 }
