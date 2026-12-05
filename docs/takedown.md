@@ -85,6 +85,10 @@ Every file in an answer carries `takedown`: `withdrawn` (the whole file), `curre
 Media subscribes to `storage.file-withdrawn.v1` and `storage.file-reinstated.v1`, so its status is right wherever the
 withdrawal was made. As in Storage, a reinstatement without a version ends the whole file's withdrawal only.
 
+A whole-file withdrawal for a **legal** or **rights** reason also covers versions uploaded later. After an **editorial**
+one, a new version starts clean: on `storage.file-versioned.v1` Media stops treating the file as withdrawn (the older
+versions stay withdrawn in Storage, where the withdrawal can still be reinstated).
+
 ## Accessibility
 
 The dialog's fields have visible labels, the scope choice is a `fieldset` with a legend, badges always say their state

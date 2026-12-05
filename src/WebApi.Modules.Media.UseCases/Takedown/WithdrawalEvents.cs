@@ -13,6 +13,8 @@ public sealed record StorageFileWithdrawal(string? TenantId, Guid ItemId, int? V
 /// a reinstatement ends the withdrawal it names: without a version the whole file's, not a version's own. A whole-file
 /// withdrawal closes the file's rights reminders, except the "expired" one while the tenant withdraws expired files by
 /// itself (someone should still hear of it).
+/// <para>A new version (<c>storage.file-versioned.v1</c>) starts clean after an editorial whole-file withdrawal, as in
+/// Storage, so Media ends its copy of that withdrawal; legal and rights withdrawals cover every later version too.</para>
 /// </summary>
 public sealed class WithdrawalEventsHandler(
     IRepository<FileWithdrawal> withdrawals, IReadRepository<MediaItem> items, RightsReminders reminders, TimeProvider clock,
@@ -20,6 +22,11 @@ public sealed class WithdrawalEventsHandler(
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
+        if (envelope.Type == MediaEvents.StorageVersioned)
+        {
+            await NewVersionAsync(envelope, ct);
+            return;
+        }
         if (envelope.Type is not (MediaEvents.StorageWithdrawn or MediaEvents.StorageReinstated)) return;
         var data = envelope.DataAs<StorageFileWithdrawal>();
         if (data is null || data.ItemId == Guid.Empty || data.Version is < 1) return;
@@ -45,6 +52,15 @@ public sealed class WithdrawalEventsHandler(
         var late = FileWithdrawal.Of(data.ItemId, data.Version, WithdrawalReason.Editorial, data.At);
         late.Reinstate(data.At);
         await withdrawals.AddAsync(late, ct);
+    }
+
+    private async Task NewVersionAsync(IntegrationEnvelope envelope, CancellationToken ct)
+    {
+        var data = envelope.DataAs<StorageItemChanged>();
+        if (data is null || data.ItemId == Guid.Empty) return;
+        var whole = (await withdrawals.ListAsync(new WithdrawalsOfSpec([data.ItemId]), ct))
+            .FirstOrDefault(w => w.Active && w.FileVersion == FileWithdrawal.WholeFile && w.Reason == WithdrawalReason.Editorial);
+        whole?.Reinstate(data.At); // ignored when the upload is older than the withdrawal
     }
 
     private async Task CloseRemindersAsync(StorageFileWithdrawal data, CancellationToken ct)

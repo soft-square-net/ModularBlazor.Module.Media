@@ -34,7 +34,7 @@ public static class ServiceConfigs
         // Integration event handlers, by event type pattern; the same patterns are the manifest's Subscriptions.
         foreach (var pattern in MediaEvents.Subscriptions)
         {
-            if (pattern is MediaEvents.StorageWithdrawn or MediaEvents.StorageReinstated)
+            if (pattern is MediaEvents.StorageWithdrawn or MediaEvents.StorageReinstated or MediaEvents.StorageVersioned)
                 services.AddIntegrationHandler<WithdrawalEventsHandler>(pattern);
             else services.AddIntegrationHandler<StorageEventsHandler>(pattern);
         }

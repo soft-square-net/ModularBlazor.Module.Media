@@ -87,6 +87,28 @@ public sealed class TakedownFixture
             JsonSerializer.SerializeToElement(translations ?? Array.Empty<object>())));
 }
 
+public class NewVersionAfterAWithdrawal
+{
+    [Theory]
+    [InlineData(WithdrawalReason.Editorial, 1, false)] // a new upload starts clean
+    [InlineData(WithdrawalReason.Editorial, -1, true)] // an upload older than the withdrawal changes nothing
+    [InlineData(WithdrawalReason.Legal, 1, true)]
+    [InlineData(WithdrawalReason.Rights, 1, true)]
+    public async Task EndsOnlyAnEditorialWholeFileWithdrawal(WithdrawalReason reason, int hours, bool stays)
+    {
+        var t = new TakedownFixture();
+        var file = Guid.NewGuid();
+        t.Withdrawn.Add(FileWithdrawal.Of(file, null, reason, TestClock.Start));
+        var at = TestClock.Start.AddHours(hours);
+
+        await t.Events.HandleAsync(new IntegrationEnvelope(Guid.NewGuid(), MediaEvents.StorageVersioned, "t1", "", at, "", "storage",
+            JsonSerializer.SerializeToElement(new StorageItemChanged("file.versioned", file, "File", "x.jpg", null, 2, "ana", at),
+                JsonSerializerOptions.Web)), TakedownFixture.Ct);
+
+        t.Withdrawn.Single().Active.ShouldBe(stays);
+    }
+}
+
 public class WithdrawMediaHandlerHandle
 {
     private readonly TakedownFixture _t = new();
