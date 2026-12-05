@@ -99,7 +99,7 @@ public class WithdrawMediaHandlerHandle
         var result = await _t.Withdraw.Handle(new WithdrawMediaCommand(file, null, WithdrawalReason.Rights, null), TakedownFixture.Ct);
 
         result.Status.ShouldBe(ResultStatus.Forbidden);
-        await _t.Storage.DidNotReceiveWithAnyArgs().WithdrawAsync(default, default, default, default, default);
+        await _t.Storage.DidNotReceiveWithAnyArgs().WithdrawAsync(default, default, default, default, TakedownFixture.Ct);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class RightsSweepRun
 
         _t.Reminders.Single(r => r.Kind == ReminderKind.Expiring).Open.ShouldBeFalse();
         _t.Reminders.Where(r => r.Kind == ReminderKind.Expired && r.Open).Select(r => r.UserId).ShouldBe(["sam", "lee"], ignoreOrder: true);
-        await _t.Storage.DidNotReceiveWithAnyArgs().WithdrawAsync(default, default, default, default, default);
+        await _t.Storage.DidNotReceiveWithAnyArgs().WithdrawAsync(default, default, default, default, TakedownFixture.Ct);
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public class RightsSweepRun
         _t.F.Clock.Advance(TimeSpan.FromDays(1));
 
         await _t.Sweep.RunAsync("t2", TakedownFixture.Ct);
-        await _t.Storage.DidNotReceiveWithAnyArgs().WithdrawAsync(default, default, default, default, default);
+        await _t.Storage.DidNotReceiveWithAnyArgs().WithdrawAsync(default, default, default, default, TakedownFixture.Ct);
         await _t.Sweep.RunAsync("t1", TakedownFixture.Ct);
         await _t.Sweep.RunAsync("t1", TakedownFixture.Ct);
 
@@ -217,7 +217,7 @@ public class MediaPublishCheckCheck
     public async Task PassesWithoutReadingWhenNothingIsRestricted()
     {
         (await _t.Check.CheckAsync(Request, TakedownFixture.Ct)).Passed.ShouldBeTrue();
-        await _t.Posts.DidNotReceiveWithAnyArgs().GetAsync(default!, default);
+        await _t.Posts.DidNotReceiveWithAnyArgs().GetAsync(default!, TakedownFixture.Ct);
     }
 
     [Fact]
