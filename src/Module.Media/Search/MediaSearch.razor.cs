@@ -21,6 +21,9 @@ public partial class MediaSearch
     /// <summary>Only files in public folders (the picker for published content).</summary>
     [Parameter] public bool PublicOnly { get; set; }
 
+    /// <summary>Leave withdrawn files out (the picker) instead of offering them as a filter.</summary>
+    [Parameter] public bool HideWithdrawn { get; set; }
+
     /// <summary>The kinds to start with (the picker narrows to images when it accepts images only).</summary>
     [Parameter] public IReadOnlyList<MediaKind>? InitialKinds { get; set; }
 
@@ -44,12 +47,13 @@ public partial class MediaSearch
     private bool _inFolder;
     private string _rights = "";
     private string _licence = "";
+    private bool _withdrawnOnly;
     private readonly List<MediaDto> _results = [];
     private bool _hasMore;
     private bool _searched;
 
     private bool HasFilters => _kinds.Count > 0 || _concepts.Count > 0 || _from is not null || _to is not null || _mine || _inFolder
-                               || _rights.Length > 0 || _licence.Length > 0;
+                               || _rights.Length > 0 || _licence.Length > 0 || _withdrawnOnly;
 
     private static bool Arabic => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "en";
 
@@ -87,7 +91,8 @@ public partial class MediaSearch
             publicOnly: PublicOnly ? true : null,
             rights: Enum.TryParse<RightsState>(_rights, out var state) ? state : null,
             licences: Enum.TryParse<RightsLicence>(_licence, out var licence) ? [licence] : null,
-            expiringDays: _rights == nameof(RightsState.Expiring) ? ExpiringDays : null), toast: false);
+            expiringDays: _rights == nameof(RightsState.Expiring) ? ExpiringDays : null,
+            withdrawn: HideWithdrawn ? false : _withdrawnOnly ? true : null), toast: false);
         _searched = true;
         if (page is null) return;
         _results.AddRange(page.Items.Where(i => _results.All(r => r.FileId != i.FileId)));
@@ -116,7 +121,7 @@ public partial class MediaSearch
     {
         _kinds.Clear();
         _concepts.Clear();
-        (_from, _to, _mine, _inFolder, _rights, _licence) = (null, null, false, false, "", "");
+        (_from, _to, _mine, _inFolder, _rights, _licence, _withdrawnOnly) = (null, null, false, false, "", "", false);
         await SearchAsync();
     }
 

@@ -74,6 +74,30 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// A file's versions, rights, the published posts that use it and its withdrawals; needs media.takedown.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<TakedownInfoDto> TakedownInfoAsync(System.Guid fileId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Withdraw a file (version null: the whole file) in Storage, with a reason (Legal, Rights, Editorial) and a note; needs media.takedown and storage.withdraw.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<MediaDto> WithdrawAsync(System.Guid fileId, WithdrawFileRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Close your own open rights reminders about a file; answers how many.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<int> DismissRemindersAsync(System.Guid fileId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// Files you can see whose rights end before 'before' (default: now + the warning period) and after 'after' (default: none), soonest first; needs media.rights.
         /// </summary>
         /// <returns>OK</returns>
@@ -86,7 +110,7 @@ namespace soft.square.net.WebApi.Modules.Media.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="MediaApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, RightsState? rights = null, System.Collections.Generic.IEnumerable<RightsLicence>? licences = null, int? expiringDays = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, RightsState? rights = null, System.Collections.Generic.IEnumerable<RightsLicence>? licences = null, int? expiringDays = null, bool? withdrawn = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -542,6 +566,251 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// A file's versions, rights, the published posts that use it and its withdrawals; needs media.takedown.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<TakedownInfoDto> TakedownInfoAsync(System.Guid fileId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (fileId == null)
+                throw new System.ArgumentNullException("fileId");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/media/files/{fileId}/takedown"
+                    urlBuilder_.Append("api/media/files/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(fileId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/takedown");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<TakedownInfoDto>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new MediaApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new MediaApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Withdraw a file (version null: the whole file) in Storage, with a reason (Legal, Rights, Editorial) and a note; needs media.takedown and storage.withdraw.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<MediaDto> WithdrawAsync(System.Guid fileId, WithdrawFileRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (fileId == null)
+                throw new System.ArgumentNullException("fileId");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    var json_ = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.ByteArrayContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/media/files/{fileId}/withdraw"
+                    urlBuilder_.Append("api/media/files/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(fileId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/withdraw");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<MediaDto>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new MediaApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new MediaApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Close your own open rights reminders about a file; answers how many.
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="MediaApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<int> DismissRemindersAsync(System.Guid fileId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (fileId == null)
+                throw new System.ArgumentNullException("fileId");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Content = new System.Net.Http.StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/media/files/{fileId}/reminders/dismiss"
+                    urlBuilder_.Append("api/media/files/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(fileId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/reminders/dismiss");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<int>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new MediaApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new MediaApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// Files you can see whose rights end before 'before' (default: now + the warning period) and after 'after' (default: none), soonest first; needs media.rights.
         /// </summary>
         /// <returns>OK</returns>
@@ -638,7 +907,7 @@ namespace soft.square.net.WebApi.Modules.Media.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="MediaApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, RightsState? rights = null, System.Collections.Generic.IEnumerable<RightsLicence>? licences = null, int? expiringDays = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<MediaPage> SearchAsync(string? q = null, System.Collections.Generic.IEnumerable<int>? conceptIds = null, System.Collections.Generic.IEnumerable<MediaKind>? kinds = null, System.DateTimeOffset? from = null, System.DateTimeOffset? to = null, string? uploadedBy = null, System.Guid? folderId = null, int? skip = null, int? take = null, bool? publicOnly = null, RightsState? rights = null, System.Collections.Generic.IEnumerable<RightsLicence>? licences = null, int? expiringDays = null, bool? withdrawn = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -705,6 +974,10 @@ namespace soft.square.net.WebApi.Modules.Media.Client
                     if (expiringDays != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("expiringDays")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(expiringDays, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (withdrawn != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("withdrawn")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(withdrawn, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -1102,6 +1375,9 @@ namespace soft.square.net.WebApi.Modules.Media.Client
         [System.Text.Json.Serialization.JsonPropertyName("rights")]
         public MediaRightsDto? Rights { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("takedown")]
+        public MediaTakedownDto? Takedown { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1267,6 +1543,43 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
         public System.DateTimeOffset? ExpiresAt { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MediaTakedownDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("withdrawn")]
+        public bool Withdrawn { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("currentVersionWithdrawn")]
+        public bool CurrentVersionWithdrawn { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        public string? Reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("at")]
+        public System.DateTimeOffset? At { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("versions")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<int> Versions { get; set; } = new System.Collections.Generic.List<int>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("canTakedown")]
+        public bool CanTakedown { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("hasReminder")]
+        public bool HasReminder { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1459,6 +1772,156 @@ namespace soft.square.net.WebApi.Modules.Media.Client
 
         [System.Runtime.Serialization.EnumMember(Value = @"NotYetValid")]
         NotYetValid = 4,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class TakedownInfoDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.Guid FileId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileName")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string FileName { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileVersion")]
+        public int FileVersion { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("versions")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<int> Versions { get; set; } = new System.Collections.Generic.List<int>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("rights")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public MediaRightsDto Rights { get; set; } = new MediaRightsDto();
+
+        [System.Text.Json.Serialization.JsonPropertyName("posts")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<TakedownPostDto> Posts { get; set; } = new System.Collections.Generic.List<TakedownPostDto>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("postsKnown")]
+        public bool PostsKnown { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("withdrawals")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<WithdrawalDto> Withdrawals { get; set; } = new System.Collections.Generic.List<WithdrawalDto>();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class TakedownPostDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("postId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string PostId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("title")]
+        public string? Title { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("state")]
+        public string? State { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("fileVersion")]
+        public int? FileVersion { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class WithdrawalDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("version")]
+        public int? Version { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<WithdrawalReason>))]
+        public WithdrawalReason Reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("note")]
+        public string? Note { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("by")]
+        public string? By { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("at")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateTimeOffset At { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reinstatedAt")]
+        public System.DateTimeOffset? ReinstatedAt { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum WithdrawalReason
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Legal")]
+        Legal = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Rights")]
+        Rights = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Editorial")]
+        Editorial = 2,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class WithdrawFileRequest
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("version")]
+        public int? Version { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<WithdrawalReason>))]
+        public WithdrawalReason Reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("note")]
+        public string? Note { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
 
     }
 

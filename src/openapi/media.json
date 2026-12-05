@@ -996,13 +996,9 @@
             "type": "boolean"
           },
           "reason": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WithdrawalReason"
-              }
+            "type": [
+              "null",
+              "string"
             ]
           },
           "at": {
@@ -1323,9 +1319,9 @@
         "enum": [
           "Legal",
           "Rights",
-          "Editorial",
-          null
-        ]
+          "Editorial"
+        ],
+        "type": "string"
       },
       "WithdrawFileRequest": {
         "required": [

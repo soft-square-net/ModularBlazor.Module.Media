@@ -10,7 +10,7 @@
 
 <div class="mud-dialog-content">
   <MediaSearch FolderId="_folderId" PublicOnly="_publicOnly" InitialKinds="_kinds" Suggestions="_suggestions"
-               Refuse="Refuse" Chosen="_chosenIds" OnChoose="Choose" />
+               Refuse="Refuse" Chosen="_chosenIds" OnChoose="Choose" HideWithdrawn="true" />
   @if (_multiple && _chosen.Count > 0)
   {
     <p class="md-muted md-chosen" dir="auto">@L["Chosen: {0}", string.Join(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" ? "، " : ", ", _chosen.Select(c => c.FileName))]</p>

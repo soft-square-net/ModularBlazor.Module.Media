@@ -37,6 +37,7 @@ public partial class PickAssetDialog
 
     private string? Refuse(MediaDto file) => AssetRules.Refusal(file, _accept) switch
     {
+        AssetRefusal.Withdrawn => L["Withdrawn"].Value,
         AssetRefusal.Infected => L["Infected: quarantined"].Value,
         AssetRefusal.NotChecked => L["Waiting for the virus check"].Value,
         AssetRefusal.NotAccepted => L["Not a file this asks for."].Value,

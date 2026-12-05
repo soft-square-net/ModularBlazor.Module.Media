@@ -7,13 +7,13 @@ namespace soft.square.net.WebApi.Modules.Media.UseCases.Takedown;
 /// Whether a file is withdrawn. <see cref="Withdrawn"/>: the whole file. <see cref="CurrentVersionWithdrawn"/>: what
 /// would be picked or published now is withdrawn (the whole file, or its current version): pickers hide it.
 /// <see cref="Versions"/>: versions withdrawn on their own. <see cref="Reason"/> and <see cref="At"/>: of the whole
-/// file's withdrawal, else of the newest version's. <see cref="CanTakedown"/>: the caller holds <c>media.takedown</c>.
+/// file's withdrawal, else of the newest version's (<c>Legal</c>, <c>Rights</c>, <c>Editorial</c>). <see cref="CanTakedown"/>: the caller holds <c>media.takedown</c>.
 /// <see cref="HasReminder"/>: the caller has an open rights reminder about the file.
 /// </summary>
 public sealed record MediaTakedownDto(
     bool Withdrawn,
     bool CurrentVersionWithdrawn,
-    WithdrawalReason? Reason,
+    string? Reason,
     DateTimeOffset? At,
     IReadOnlyList<int> Versions,
     bool CanTakedown,
@@ -26,7 +26,7 @@ public sealed record MediaTakedownDto(
         var whole = active.FirstOrDefault(w => w.FileVersion == FileWithdrawal.WholeFile);
         var shown = whole ?? active.OrderByDescending(w => w.WithdrawnAt).FirstOrDefault();
         var versions = active.Where(w => w.FileVersion != FileWithdrawal.WholeFile).Select(w => w.FileVersion).Order().ToList();
-        return new(whole is not null, whole is not null || versions.Contains(currentVersion), shown?.Reason, shown?.WithdrawnAt,
+        return new(whole is not null, whole is not null || versions.Contains(currentVersion), shown?.Reason.ToString(), shown?.WithdrawnAt,
             versions, canTakedown, hasReminder);
     }
 }

@@ -1,0 +1,127 @@
+@attribute [ClientDialog(MediaDialogs.Withdraw, Title = "Withdraw…", MaxWidth = "640px", Permissions = new[] { "media.takedown" })]
+@inherits MediaPageBase
+
+@*
+  Dialog "Module.Media/withdraw" (MediaDialogs.Withdraw): take a file, or one version of it, out of public use. It
+  shows the rights and the published posts that use the file first; the withdrawal itself is Storage's. Nothing happens
+  until Withdraw.
+*@
+
+<div class="mud-dialog-content md-describe">
+  @if (_loading)
+  {
+    <p class="mud-typography mud-typography-body2 md-muted" role="status">@L["Loading…"]</p>
+  }
+  else if (_info is null)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@(Error ?? L["This file cannot be found, or you may not see it."].Value)</p>
+  }
+  else
+  {
+    var info = _info;
+    <p class="md-file"><strong dir="auto">@info.FileName</strong></p>
+
+    <RightsSummary Rights="info.Rights" />
+
+    <section class="md-rights" aria-labelledby="md-withdraw-posts">
+      <h3 id="md-withdraw-posts" class="md-rights-title">@L["Published posts that use it"]</h3>
+      @if (!info.PostsKnown)
+      {
+        <p class="md-error" role="alert">@L["Storage did not say which posts use this file. Check before you withdraw it."]</p>
+      }
+      else if (info.Posts.Count == 0)
+      {
+        <p class="md-muted">@L["No published post uses this file."]</p>
+      }
+      else
+      {
+        <ul class="md-list">
+          @foreach (var post in info.Posts)
+          {
+            <li>
+              <a href="@($"contents/posts/{Uri.EscapeDataString(post.PostId)}")" target="_blank" rel="noopener"><bdi>@(post.Title ?? post.PostId)</bdi>
+                <span class="md-visually-hidden">@L["(opens in a new tab)"]</span></a>
+              @if (post.State is { Length: > 0 } state) { <span class="md-chip md-chip--small">@L[state]</span> }
+              @if (post.FileVersion is { } v) { <span class="md-muted">@L["Version {0}", v]</span> }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (info.Withdrawals.Count > 0)
+    {
+      <section class="md-rights" aria-labelledby="md-withdraw-history">
+        <h3 id="md-withdraw-history" class="md-rights-title">@L["Withdrawals"]</h3>
+        <ul class="md-list">
+          @foreach (var w in info.Withdrawals)
+          {
+            <li>
+              <strong>@TakedownTexts.Version(L, w.Version)</strong>:
+              @TakedownTexts.Reason(L, w.Reason.ToString()), <bdi>@When(w.At)</bdi>
+              @if (w.Note is { Length: > 0 } note) { <span dir="auto" class="md-pre"> · @note</span> }
+              @if (w.ReinstatedAt is { } back) { <span class="md-muted"> (@L["Reinstated {0}", When(back)])</span> }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (WholeWithdrawn)
+    {
+      <p class="md-error" role="status">@L["The whole file is already withdrawn. It is reinstated in Files."]</p>
+    }
+    else
+    {
+      <div class="md-fields">
+        <fieldset class="md-fieldset">
+          <legend>@L["What to withdraw"]</legend>
+          <label class="md-check"><input type="radio" name="md-withdraw-scope" checked="@(!_oneVersion)" @onchange="() => _oneVersion = false" /> @L["The whole file"]</label>
+          @if (info.Versions.Count > 0)
+          {
+            <label class="md-check"><input type="radio" name="md-withdraw-scope" checked="@_oneVersion" @onchange="() => _oneVersion = true" /> @L["One version only"]</label>
+            @if (_oneVersion)
+            {
+              <label class="md-inline">@L["Version"]
+                <select class="md-input" @bind="_version">
+                  @foreach (var v in info.Versions)
+                  {
+                    <option value="@v">@(v == info.FileVersion ? L["{0} (current)", v].Value : v.ToString(System.Globalization.CultureInfo.CurrentCulture))</option>
+                  }
+                </select>
+              </label>
+            }
+          }
+        </fieldset>
+        <label class="md-field">
+          <span>@L["Reason"]</span>
+          <select class="md-input" @bind="_reason" required aria-required="true">
+            <option value="">@L["Choose a reason"]</option>
+            @foreach (var reason in Enum.GetValues<WithdrawalReason>())
+            {
+              <option value="@reason">@TakedownTexts.Reason(L, reason.ToString())</option>
+            }
+          </select>
+        </label>
+        <label class="md-field">
+          <span>@L["Note"]</span>
+          <textarea class="md-input" dir="auto" rows="3" maxlength="1000" @bind="_note" @bind:event="oninput" aria-describedby="md-withdraw-note-help"></textarea>
+        </label>
+        <p id="md-withdraw-note-help" class="mud-typography mud-typography-caption md-muted">@L["Kept with the withdrawal. Up to 1000 characters."]</p>
+        <p class="mud-typography mud-typography-body2">@L["The file stops being served. Copies already saved by browsers or apps cannot be recalled."]</p>
+      </div>
+    }
+  }
+
+  @if (Error is not null && _info is not null)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@Error</p>
+  }
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L[CanWithdraw ? "Cancel" : "Close"]</button>
+  @if (CanWithdraw)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" @onclick="WithdrawAsync" disabled="@Busy">@L["Withdraw"]</button>
+  }
+</div>

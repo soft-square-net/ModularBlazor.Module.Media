@@ -24,6 +24,14 @@ public static class MediaDialogs
     public const string Rights = "Module.Media/rights";
 
     /// <summary>
+    /// Withdraw a file or one version of it from public use: shows its rights and the published posts that use it, asks
+    /// for a reason class (legal, rights, editorial) and a note. Needs <c>media.takedown</c> (and Storage's
+    /// <c>storage.withdraw</c>). Parameters <c>{ id }</c>. Result <c>{ changed: [file id] }</c>; cancelled when nothing
+    /// was withdrawn.
+    /// </summary>
+    public const string Withdraw = "Module.Media/withdraw";
+
+    /// <summary>
     /// Find a file by what was written about it. Parameters <c>{ folderId? }</c> (the open folder: offers "In this folder
     /// only"). Result <c>{ fileId, folderId }</c>, the chosen file. It provides Storage's <c>storage:search</c>, so the
     /// Files explorer shows it as a button and opens the chosen file's folder.

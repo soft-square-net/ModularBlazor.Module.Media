@@ -1,10 +1,11 @@
 using System.Text.Json;
 using soft.square.net.Module.Media.Rights;
+using soft.square.net.Module.Media.Takedown;
 using soft.square.net.WebApi.Modules.Media.Client;
 
 namespace soft.square.net.Module.Media.Dialogs;
 
-public enum AssetRefusal { None, Infected, NotChecked, NotAccepted }
+public enum AssetRefusal { None, Infected, NotChecked, NotAccepted, Withdrawn }
 
 /// <summary>The asset picker's rules, the same as Storage's pick-files: what may be chosen, and the answer.</summary>
 public static class AssetRules
@@ -51,7 +52,8 @@ public static class AssetRules
     }
 
     public static AssetRefusal Refusal(MediaDto file, IReadOnlyList<string> accept) =>
-        string.Equals(file.Scan, "Infected", StringComparison.OrdinalIgnoreCase) ? AssetRefusal.Infected
+        TakedownTexts.Of(file).CurrentVersionWithdrawn ? AssetRefusal.Withdrawn
+        : string.Equals(file.Scan, "Infected", StringComparison.OrdinalIgnoreCase) ? AssetRefusal.Infected
         : !string.Equals(file.Scan, "Clean", StringComparison.OrdinalIgnoreCase) ? AssetRefusal.NotChecked
         : !Accepted(file, accept) ? AssetRefusal.NotAccepted
         : AssetRefusal.None;
