@@ -34,6 +34,9 @@ public partial class AiSuggestions : IDisposable
     /// <summary>The concepts the file has in the form now: matches of these are not offered.</summary>
     [Parameter] public IReadOnlyCollection<int> Kept { get; set; } = [];
 
+    /// <summary>The texts in the form now (saved or not): the assistant translates and keeps what was typed.</summary>
+    [Parameter] public Func<IReadOnlyList<FormText>>? Texts { get; set; }
+
     [Parameter] public EventCallback<TextUse> OnUse { get; set; }
 
     [Parameter] public EventCallback<IReadOnlyList<MediaKeywordDto>> OnKeywords { get; set; }
@@ -83,7 +86,7 @@ public partial class AiSuggestions : IDisposable
         try
         {
             using (var start = await Http.PostAsJsonAsync("api/ai/media/describe",
-                       new { fileId = FileId, culture = Culture, postId = PostId }, Json, ct))
+                       new { fileId = FileId, culture = Culture, postId = PostId, texts = Texts?.Invoke() }, Json, ct))
             {
                 if (!start.IsSuccessStatusCode)
                 {
@@ -156,7 +159,9 @@ public partial class AiSuggestions : IDisposable
         }
         if (result.Note is { Length: > 0 } note) notes.Add(note);
         if (_fields.Count == 0 && _candidates.Count == 0)
-            notes.Add(L["Nothing to suggest: the texts are written, and the file's name, folders and post say nothing more."]);
+            notes.Add(result.Issues?.Any(i => i.Code == "written") == true
+                ? L["Nothing to suggest: every text is written in both languages."]
+                : L["The assistant proposed nothing for this file. Write a description in one language and try again; a larger AI model may also do better."]);
         _note = notes.Count == 0 ? null : string.Join(" ", notes);
     }
 
@@ -264,6 +269,9 @@ public partial class AiSuggestions : IDisposable
         _gone.Dispose();
     }
 
+    /// <summary>One language's texts in the form, as Module.Ai reads them.</summary>
+    public sealed record FormText(string Language, string? Description, string? AltText, string? Caption, string? Credit);
+
     /// <summary>A proposed text the editor chose to use.</summary>
     public sealed record TextUse(string Field, string Language, string Value);
 
@@ -281,7 +289,9 @@ public partial class AiSuggestions : IDisposable
 
     private sealed record JobWire(string? Status, string? Error);
 
-    private sealed record ResultWire(List<PatchWire>? Patches, string? Note);
+    private sealed record ResultWire(List<PatchWire>? Patches, List<IssueWire>? Issues, string? Note);
+
+    private sealed record IssueWire(string? Code, string? Message);
 
     private sealed record PatchWire(string? Target, MediaPatchWire? Media, KeywordsPatchWire? Keywords, string? Rationale);
 

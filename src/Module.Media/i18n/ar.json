@@ -99,7 +99,6 @@
   "The assistant is taking too long. Try again later.": "يستغرق المساعد وقتاً طويلاً. حاول لاحقاً.",
   "The assistant could not be reached: {0}": "تعذّر الوصول إلى المساعد: {0}",
   "Drafts are written from the file's name, folders and post: check them before saving.": "المسودات مكتوبة من اسم الملف ومجلداته والمنشور: راجعها قبل الحفظ.",
-  "Nothing to suggest: the texts are written, and the file's name, folders and post say nothing more.": "لا شيء للاقتراح: النصوص مكتوبة، واسم الملف ومجلداته والمنشور لا تضيف شيئاً.",
   "No AI model can take this now. Try again later.": "لا يتوفر نموذج ذكاء اصطناعي الآن. حاول لاحقاً.",
   "You may not use the assistant.": "لا يحق لك استخدام المساعد.",
   "Translation": "ترجمة",
@@ -185,5 +184,7 @@
   "Withdrawn versions: {0}": "النسخ المسحوبة: {0}",
   "Dismiss reminder": "إغلاق التذكير",
   "Reminder dismissed.": "أُغلق التذكير.",
-  "Published": "منشور"
+  "Published": "منشور",
+  "Nothing to suggest: every text is written in both languages.": "لا شيء للاقتراح: كل النصوص مكتوبة باللغتين.",
+  "The assistant proposed nothing for this file. Write a description in one language and try again; a larger AI model may also do better.": "لم يقترح المساعد شيئاً لهذا الملف. اكتب وصفاً بلغة واحدة ثم حاول مجدداً؛ وقد يكون أداء نموذج ذكاء اصطناعي أكبر أفضل."
 }

@@ -105,7 +105,7 @@ other modules"). Media uses four:
   picker, `postId` the post the file is being described for.
 - **Suggest with AI** (one file the user may change, when Module.Ai is installed and serves the user: its
   `GET /api/ai/media/availability`). Module.Ai's `media` capability reads the file as the user and proposes texts for
-  the fields that are **empty**: a translation when the other language has the field, else a draft from the file's
+  the fields that are **empty** in the form (what was typed counts, saved or not): a translation when the other language has the field, else a draft from the file's
   name, folders and post (marked **Draft**: check it). It never guesses what a picture shows. Each proposal is put into
   the form with **Use** (or **Use all**). The proposed keywords come matched to Keywords' concepts: exact matches start
   ticked, **Add ticked keywords** adds them, and a name that is no concept yet is created with Keywords'
