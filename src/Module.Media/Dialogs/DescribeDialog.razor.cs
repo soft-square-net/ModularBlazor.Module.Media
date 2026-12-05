@@ -13,7 +13,16 @@ public partial class DescribeDialog
     /// The caller's parameters (web JSON): Storage's explorer sends ids and folderId; a post editor may send the post's
     /// keyword names (suggestions) and its id (postId: context for "Suggest with AI").
     /// </summary>
-    private sealed record Parameters(List<string>? Ids, string? FolderId, List<string>? Suggestions, int? PostId);
+    // { ids, folderId?, suggestions?, postId? } (Storage's older "storage:file-action"), or the platform's file handler
+    // parameters { file: { id, ... }, verb, files?: [{ id, ... }] } ("open with"): both are read, the ids merged.
+    private sealed record Parameters(List<string>? Ids, string? FolderId, List<string>? Suggestions, int? PostId,
+        FileRefJson? File = null, List<FileRefJson>? Files = null, string? Verb = null)
+    {
+        public IEnumerable<string> AllIds() =>
+            (Ids ?? []).Concat((Files ?? []).Select(f => f.Id ?? "")).Append(File?.Id ?? "");
+    }
+
+    private sealed record FileRefJson(string? Id, string? Name = null, string? MimeType = null);
 
     /// <summary>Arabic first: the platform's default language.</summary>
     private static readonly (string Code, string Name)[] Languages = [("ar", "العربية"), ("en", "English")];
@@ -38,7 +47,7 @@ public partial class DescribeDialog
     protected override async Task OnInitializedAsync()
     {
         var parameters = Dialog.GetParameters<Parameters>();
-        var ids = (parameters?.Ids ?? []).Select(s => Guid.TryParse(s, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
+        var ids = (parameters?.AllIds() ?? []).Select(s => Guid.TryParse(s, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
         _suggestions = parameters?.Suggestions?.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().Take(20).ToList() ?? [];
         _postId = parameters?.PostId is > 0 ? parameters.PostId : null;
         _language = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? "en" : "ar";

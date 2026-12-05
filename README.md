@@ -70,11 +70,20 @@ call to Keywords.
 Storage's explorer has contribution points that other modules fill (see Storage's README, "Explorer extensions for
 other modules"). Media uses four:
 
+- **File handler `Module.Media:describe`** (the platform's "open with" registry, `IFileHandlers`): the dialog
+  `Module.Media/describe` is a **Describe** handler for any file that takes several at once (`Multiple`), for users with
+  `media.access`. Storage's File Browser offers it on selected files and after an upload; any module can open it with the
+  platform's file handler parameters `{ file: { id, name, mimeType }, verb, files? }`. Until the module builds on the
+  platform packages that ship the attribute (preview.21), it declares it with a copy (`FileHandlerAttribute.cs`, read by
+  its name: delete it then). The dialog still provides the older **`storage:file-action`** and **`storage:after-upload`**
+  (now obsolete in Storage) for Storage versions that do not read file handlers; a File Browser that does shows it once.
+  *بالعربية: صار "وصف…" معالج ملفات من فعل الوصف لأي ملف ويقبل عدة ملفات؛ ويبقى امتدادا مستعرض الملفات القديمان
+  لنسخ Storage الأقدم.*
 - **`storage:file-action`**: the dialog `Module.Media/describe` appears as **Describe…** on selected files. With
   one file it edits the texts (Arabic and English tabs; alt text for images and videos) and the keywords. The keywords
   are picked in Keywords' `Module.Keywords/pick-concepts` dialog, which can also create a concept. With several files
   it adds keywords to all of them and removes the ones marked. The dialog is read-only for a file the user may not change.
-  Its parameters are `{ ids, folderId?, suggestions?, postId? }`: `suggestions` are names offered first in the keyword
+  Its parameters are `{ ids, folderId?, suggestions?, postId? }` (or the file handler parameters above, merged): `suggestions` are names offered first in the keyword
   picker, `postId` the post the file is being described for.
 - **Suggest with AI** (one file the user may change, when Module.Ai is installed and serves the user: its
   `GET /api/ai/media/availability`). Module.Ai's `media` capability reads the file as the user and proposes texts for
