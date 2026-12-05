@@ -26,7 +26,13 @@ public sealed record MediaFilter(
     DateTimeOffset? To,
     string? UploadedBy,
     Guid? FolderId,
-    RightsFilter? Rights = null);
+    RightsFilter? Rights = null)
+{
+    /// <summary>Only these files (the withdrawn ones).</summary>
+    public IReadOnlyList<Guid>? OnlyIds { get; init; }
+    /// <summary>Not these files.</summary>
+    public IReadOnlyList<Guid>? ExceptIds { get; init; }
+}
 
 /// <summary>
 /// The rights part of a search: one state at <see cref="Now"/> (the same rules as <see cref="MediaRights.StateAt(RightsLicence, DateTimeOffset?, DateTimeOffset?, DateTimeOffset, TimeSpan)"/>,
@@ -63,6 +69,8 @@ public sealed class MediaSearchSpec : Specification<MediaItem>
         if (filter.To is { } to) Query.Where(m => m.UploadedAt < to);
         if (!string.IsNullOrEmpty(filter.UploadedBy)) Query.Where(m => m.UploadedBy == filter.UploadedBy);
         if (filter.FolderId is { } folder) Query.Where(m => m.FolderId == folder);
+        if (filter.OnlyIds is { } only) Query.Where(m => only.Contains(m.Id));
+        if (filter.ExceptIds is { Count: > 0 } except) Query.Where(m => !except.Contains(m.Id));
         if (filter.Rights is { } rights)
         {
             if (rights.Licences.Count > 0) Query.Where(m => rights.Licences.Contains(m.Licence));

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Components;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.WebApi.Modules.Media.Client;
 
+using soft.square.net.Module.Media.Takedown;
+
 namespace soft.square.net.Module.Media.Dialogs;
 
 public partial class DescribeDialog
@@ -214,6 +216,9 @@ public partial class DescribeDialog
             "restrictions" => L["usage restrictions"],
             "valid-from" => L["valid from"],
             "expires" => L["valid until"],
+            "withdrawn" => L["withdrawn"],
+            "withdrawn-version" => L["version {0} withdrawn", arg],
+            "reason" => TakedownTexts.Reason(L, arg),
             _ => field,
         };
     }

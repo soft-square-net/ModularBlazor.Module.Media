@@ -204,6 +204,113 @@
         }
       }
     },
+    "/api/media/files/{fileId}/takedown": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "A file's versions, rights, the published posts that use it and its withdrawals; needs media.takedown.",
+        "operationId": "Media_TakedownInfo",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakedownInfoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/files/{fileId}/withdraw": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Withdraw a file (version null: the whole file) in Storage, with a reason (Legal, Rights, Editorial) and a note; needs media.takedown and storage.withdraw.",
+        "operationId": "Media_Withdraw",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/files/{fileId}/reminders/dismiss": {
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Close your own open rights reminders about a file; answers how many.",
+        "operationId": "Media_DismissReminders",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/media/rights/due": {
       "get": {
         "tags": [
@@ -380,6 +487,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "withdrawn",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -660,6 +774,9 @@
           },
           "rights": {
             "$ref": "#/components/schemas/MediaRightsDto"
+          },
+          "takedown": {
+            "$ref": "#/components/schemas/MediaTakedownDto"
           }
         }
       },
@@ -860,6 +977,52 @@
           }
         }
       },
+      "MediaTakedownDto": {
+        "required": [
+          "withdrawn",
+          "currentVersionWithdrawn",
+          "reason",
+          "at",
+          "versions",
+          "canTakedown",
+          "hasReminder"
+        ],
+        "type": "object",
+        "properties": {
+          "withdrawn": {
+            "type": "boolean"
+          },
+          "currentVersionWithdrawn": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "canTakedown": {
+            "type": "boolean"
+          },
+          "hasReminder": {
+            "type": "boolean"
+          }
+        }
+      },
       "MediaTextDto": {
         "required": [
           "language",
@@ -1021,6 +1184,170 @@
           "NotYetValid"
         ],
         "type": "string"
+      },
+      "TakedownInfoDto": {
+        "required": [
+          "fileId",
+          "fileName",
+          "fileVersion",
+          "versions",
+          "rights",
+          "posts",
+          "postsKnown",
+          "withdrawals"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "rights": {
+            "$ref": "#/components/schemas/MediaRightsDto"
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TakedownPostDto"
+            }
+          },
+          "postsKnown": {
+            "type": "boolean"
+          },
+          "withdrawals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithdrawalDto"
+            }
+          }
+        }
+      },
+      "TakedownPostDto": {
+        "required": [
+          "postId",
+          "title",
+          "state",
+          "fileVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "WithdrawalDto": {
+        "required": [
+          "version",
+          "reason",
+          "note",
+          "by",
+          "at",
+          "reinstatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/WithdrawalReason"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reinstatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WithdrawalReason": {
+        "enum": [
+          "Legal",
+          "Rights",
+          "Editorial"
+        ],
+        "type": "string"
+      },
+      "WithdrawFileRequest": {
+        "required": [
+          "version",
+          "reason",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/WithdrawalReason"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {

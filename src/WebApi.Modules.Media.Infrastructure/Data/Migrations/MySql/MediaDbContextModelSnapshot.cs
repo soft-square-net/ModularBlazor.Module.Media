@@ -127,6 +127,9 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<DateTime?>("AutoWithdrawnFor")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("ContentType")
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
@@ -178,6 +181,10 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                     b.Property<string>("LicenceNote")
                         .HasMaxLength(500)
                         .HasColumnType("varchar(500)");
+
+                    b.Property<string>("RightsBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
 
                     b.Property<DateTime?>("RightsExpireAt")
                         .HasColumnType("datetime(6)");
@@ -243,6 +250,98 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.My
                     b.HasIndex("TenantId", "UploadedAt");
 
                     b.ToTable("media_items", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Media.Core.TakedownAggregate.FileWithdrawal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("FileVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("ReinstatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("WithdrawnAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "FileId", "FileVersion")
+                        .IsUnique();
+
+                    b.ToTable("media_withdrawals", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Media.Core.TakedownAggregate.RightsReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("varchar(260)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<bool>("Open")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<long>("Sequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "FileId", "Kind", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("media_rights_reminders", (string)null);
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Media.Core.MediaAggregate.MediaItem", b =>

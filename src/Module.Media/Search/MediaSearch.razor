@@ -67,6 +67,10 @@
           }
         </select>
       </label>
+      @if (!HideWithdrawn)
+      {
+        <label class="md-check"><input type="checkbox" @bind="_withdrawnOnly" @bind:after="SearchAsync" /> @L["Withdrawn only"]</label>
+      }
       @if (FolderId is not null)
       {
         <label class="md-check"><input type="checkbox" @bind="_inFolder" @bind:after="SearchAsync" /> @L["In this folder only"]</label>
@@ -109,6 +113,10 @@
               }
             </span>
             <span class="md-card-name" dir="auto">@f.FileName</span>
+            @if (TakedownTexts.Badge(L, f) is { } withdrawn)
+            {
+              <span class="md-chip md-chip--small @withdrawn.Class">@withdrawn.Text</span>
+            }
             @if (RightsTexts.BadgeClass(RightsTexts.Of(f).State) is { } badge)
             {
               <span class="md-chip md-chip--small @badge">@RightsTexts.State(L, RightsTexts.Of(f).State)</span>

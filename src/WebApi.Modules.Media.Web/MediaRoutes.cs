@@ -18,6 +18,9 @@ public sealed class MediaRoutes : ICarterModule
         ChangeKeywords.Map(files);
         History.Map(files);
         SetRights.Map(files);
+        TakedownInfo.Map(files);
+        Withdraw.Map(files);
+        DismissReminders.Map(files);
         RightsDue.Map(media.MapGroup("/rights").WithTags("Rights"));
         Search.Map(media.MapGroup("").WithTags("Search"));
     }

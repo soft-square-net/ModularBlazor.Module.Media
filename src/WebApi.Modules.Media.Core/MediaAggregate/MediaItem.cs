@@ -77,6 +77,10 @@ public sealed class MediaItem : AggregateRoot<Guid>, ITenantOwned
     public DateTimeOffset? RightsValidFrom { get; private set; }
     /// <summary>The first instant the file may no longer be used; null: no expiry recorded.</summary>
     public DateTimeOffset? RightsExpireAt { get; private set; }
+    /// <summary>Who last changed the rights: who is reminded before they end.</summary>
+    public string? RightsBy { get; private set; }
+    /// <summary>The end of rights the file was automatically withdrawn for, so a person's reinstatement stays.</summary>
+    public DateTimeOffset? AutoWithdrawnFor { get; private set; }
 
     /// <summary>The rights as values (to compare and to answer).</summary>
     public MediaRightsValues Rights => new(Licence, LicenceNote, RightsHolder, RightsSource, CreditRequired, UsageRestrictions, RightsValidFrom, RightsExpireAt);
@@ -123,6 +127,9 @@ public sealed class MediaItem : AggregateRoot<Guid>, ITenantOwned
         if (changed) Refresh();
         return changed;
     }
+
+    /// <summary>The file was withdrawn automatically because the rights ending now ended.</summary>
+    public void MarkAutoWithdrawn() => AutoWithdrawnFor = RightsExpireAt;
 
     /// <summary>Storage deleted the file (recycle bin or purge): it stays described, out of search.</summary>
     public void MarkFileDeleted() => FileDeleted = true;
@@ -190,6 +197,7 @@ public sealed class MediaItem : AggregateRoot<Guid>, ITenantOwned
         RightsValidFrom = next.ValidFrom;
         RightsExpireAt = next.ExpiresAt;
         Touch(by, now);
+        RightsBy = by;
         return changes;
     }
 

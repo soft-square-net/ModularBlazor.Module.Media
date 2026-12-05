@@ -8,6 +8,7 @@ namespace soft.square.net.WebApi.Modules.Media.UseCases;
 /// warnings from it).</item>
 /// <item>Storage's <c>storage.item-deleted/restored/purged.v1</c> and <c>storage.file-versioned.v1</c>: keep a media
 /// item out of search while its file is in the recycle bin, and its facts current.</item>
+/// <item>Storage's <c>storage.file-withdrawn/reinstated.v1</c>: keep the withdrawn status (badge, search, pickers, publish check).</item>
 /// </list>
 /// </summary>
 public static class MediaEvents
@@ -19,9 +20,12 @@ public static class MediaEvents
     public const string StorageRestored = "storage.item-restored.v1";
     public const string StoragePurged = "storage.item-purged.v1";
     public const string StorageVersioned = "storage.file-versioned.v1";
+    public const string StorageWithdrawn = "storage.file-withdrawn.v1";
+    public const string StorageReinstated = "storage.file-reinstated.v1";
 
     /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [StorageDeleted, StorageRestored, StoragePurged, StorageVersioned];
+    public static IReadOnlyList<string> Subscriptions { get; } =
+        [StorageDeleted, StorageRestored, StoragePurged, StorageVersioned, StorageWithdrawn, StorageReinstated];
 
     public static string FileSubject(Guid fileId) => $"file:{fileId:D}";
 }

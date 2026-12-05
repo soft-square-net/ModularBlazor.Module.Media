@@ -4,7 +4,8 @@
 @*
   Media: every file the user may see, found by what was written about it (descriptions, alt text, captions, credits,
   keywords) and filtered by kind, keywords, upload date, uploader and rights. A result shows its rights and offers
-  "Describe…", "Rights…" and "Open in Files".
+  "Describe…", "Rights…", "Withdraw…" and "Open in Files". "?file={id}" opens that file's sheet (a rights reminder's
+  link in "My work").
 *@
 
 <PageHeader Title="@L["Media"]" />
@@ -40,11 +41,29 @@
       </div>
     }
     <RightsSummary Rights="RightsTexts.Of(file)" />
+    @if (TakedownTexts.Badge(L, file) is { } withdrawn)
+    {
+      var t = TakedownTexts.Of(file);
+      <p class="md-file">
+        <span class="md-chip @withdrawn.Class">@withdrawn.Text</span>
+        <span>@TakedownTexts.Reason(L, t.Reason)</span>
+        @if (t.At is { } at) { <bdi class="md-muted">@When(at)</bdi> }
+        @if (!t.Withdrawn && t.Versions.Count > 0) { <span class="md-muted">@L["Withdrawn versions: {0}", string.Join(", ", t.Versions)]</span> }
+      </p>
+    }
     <div class="md-sheet-actions">
       <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => DescribeAsync(file)">@L[file.CanEdit ? "Describe…" : "View details…"]</button>
       @if (RightsTexts.Of(file).CanManage)
       {
         <button type="button" class="mud-button-root mud-button-outlined mud-button-medium" @onclick="() => RightsAsync(file)">@L["Rights…"]</button>
+      }
+      @if (TakedownTexts.Of(file).CanTakedown)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-medium" @onclick="() => WithdrawAsync(file)">@L["Withdraw…"]</button>
+      }
+      @if (TakedownTexts.Of(file).HasReminder)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-medium" @onclick="() => DismissAsync(file)" disabled="@Busy">@L["Dismiss reminder"]</button>
       }
       @if (file.FolderId is { } folder)
       {
@@ -60,6 +79,10 @@
   private MediaDto? _selected;
   private readonly HashSet<Guid> _selectedIds = [];
 
+  /// <summary>A file to open: its id, or a rights reminder's work item id ("{file id}~{user}").</summary>
+  [SupplyParameterFromQuery(Name = "file")] public string? FileQuery { get; set; }
+
+  private string? _opened;
   private ElementReference _sheet;
   private bool _focusSheet;
 
@@ -67,6 +90,17 @@
   {
     _selected = file;
     _focusSheet = true;
+  }
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (FileQuery is not { Length: >= 36 } query || query == _opened) return;
+    _opened = query;
+    if (!Guid.TryParse(query[..36], out var id)) return;
+    MediaDto? file = null;
+    await RunAsync(async () => file = (await Api.GetFilesAsync(new FilesRequest { FileIds = [id] })).FirstOrDefault());
+    if (file is not null) Select(file);
+    else if (Error is null) await MudTail.ToastAsync(L["This file cannot be found, or you may not see it."], "error");
   }
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -88,6 +122,16 @@
     OpenAsync(MediaDialogs.Describe, new { ids = new[] { file.FileId.ToString() }, folderId = file.FolderId?.ToString() });
 
   private Task RightsAsync(MediaDto file) => OpenAsync(MediaDialogs.Rights, new { id = file.FileId.ToString() });
+
+  private Task WithdrawAsync(MediaDto file) => OpenAsync(MediaDialogs.Withdraw, new { id = file.FileId.ToString() });
+
+  private async Task DismissAsync(MediaDto file)
+  {
+    if (!await RunAsync(async () => await Api.DismissRemindersAsync(file.FileId))) return;
+    await MudTail.ToastAsync(L["Reminder dismissed."], "success");
+    _selected = null;
+    if (_search is not null) await _search.RefreshAsync();
+  }
 
   private async Task OpenAsync(string dialog, object parameters)
   {

@@ -4,6 +4,8 @@ using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Media.Core.MediaAggregate;
 using soft.square.net.WebApi.Modules.Media.UseCases;
 using soft.square.net.WebApi.Modules.Media.UseCases.Media;
+using soft.square.net.WebApi.Modules.Media.Core.TakedownAggregate;
+using soft.square.net.WebApi.Modules.Media.UseCases.Takedown;
 
 namespace soft.square.net.WebApi.Modules.Media.UnitTests.UseCases;
 
@@ -67,9 +69,28 @@ public sealed class MediaFixture
 
     public DescribeMediaHandler Describe => new(Items, Storage, Concepts, History, Events, Access, Clock, Settings);
     public ChangeKeywordsHandler Bulk => new(Items, Storage, Concepts, History, Events, Access, Clock);
-    public SearchMediaHandler Search => new(ReadItems, Storage, Concepts, Settings, Access, Clock);
-    public GetMediaHandler Get => new(Items, Storage, Access, Clock, Settings);
-    public SetRightsHandler Rights => new(Items, Storage, History, Events, Access, Clock, Settings);
+    public SearchMediaHandler Search => new(ReadItems, Storage, Concepts, Settings, Access, Clock, Takedown);
+    public GetMediaHandler Get => new(Items, Storage, Access, Clock, Settings, Takedown);
+    public SetRightsHandler Rights => new(Items, Storage, History, Events, Access, Clock, Settings,
+        new RightsReminders(NoReminders(), Events, Clock));
+    public TakedownStates Takedown
+    {
+        get
+        {
+            var withdrawals = Substitute.For<IReadRepository<FileWithdrawal>>();
+            withdrawals.ListAsync(Arg.Any<ISpecification<FileWithdrawal>>(), Arg.Any<CancellationToken>()).Returns([]);
+            var reminders = Substitute.For<IReadRepository<RightsReminder>>();
+            reminders.ListAsync(Arg.Any<ISpecification<RightsReminder>>(), Arg.Any<CancellationToken>()).Returns([]);
+            return new TakedownStates(withdrawals, reminders, Access);
+        }
+    }
+
+    public static IRepository<RightsReminder> NoReminders()
+    {
+        var reminders = Substitute.For<IRepository<RightsReminder>>();
+        reminders.ListAsync(Arg.Any<ISpecification<RightsReminder>>(), Arg.Any<CancellationToken>()).Returns([]);
+        return reminders;
+    }
     public RightsDueHandler Due => new(ReadItems, Storage, Access, Clock, Settings);
 }
 
@@ -222,7 +243,7 @@ public class StorageEventsHandlerHandle
         var f = new MediaFixture();
         var item = f.Described(f.File(MediaFixture.Read), "x");
         f.Items.GetByIdAsync(item.Id, Arg.Any<CancellationToken>()).Returns(item);
-        var handler = new StorageEventsHandler(f.Items);
+        var handler = new StorageEventsHandler(f.Items, new RightsReminders(MediaFixture.NoReminders(), f.Events, f.Clock));
 
         await handler.HandleAsync(Envelope(MediaEvents.StorageDeleted, item.Id), MediaFixture.Ct);
         item.FileDeleted.ShouldBeTrue();

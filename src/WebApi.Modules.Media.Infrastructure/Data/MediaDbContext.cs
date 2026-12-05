@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Media.Core.MediaAggregate;
+using soft.square.net.WebApi.Modules.Media.Core.TakedownAggregate;
 
 namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data;
 
@@ -23,6 +24,8 @@ public sealed class MediaDbContext(DbContextOptions<MediaDbContext> options, ITe
 
     public DbSet<MediaItem> Items => Set<MediaItem>();
     public DbSet<MediaChange> Changes => Set<MediaChange>();
+    public DbSet<FileWithdrawal> Withdrawals => Set<FileWithdrawal>();
+    public DbSet<RightsReminder> Reminders => Set<RightsReminder>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

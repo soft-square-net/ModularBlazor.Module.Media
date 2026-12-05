@@ -55,22 +55,13 @@ without an expiry.
 - **`Module.Media/rights` dialog:** the editor. It is read only without `media.rights`.
 - **Describe dialog:** shows the rights read only. Its history names rights changes.
 - **Asset picker** (`Module.Media/pick-asset`): every `files[].media` gets `rights` with the state at the moment it was
-  picked. Picking an expired file is not refused yet; see "For MD3".
+  picked. Picking an expired file is not refused; publishing a post that uses it is (see [takedown.md](takedown.md)).
 - **Files explorer details pane:** shows licence, rights holder and the end date (UTC).
 
-## For MD3 (expiry warnings and takedown)
+## Expiry and takedown
 
-MD1b adds no jobs and no warnings. It gives MD3 what it needs to schedule them:
-
-- **`media.rights-changed.v1`** carries `fileId`, `version`, `fields`, `licence`, `validFrom`, `expiresAt` and
-  `previousExpiresAt`, so a scheduler can re-plan a file's warnings when its expiry moves.
-- **`RightsDueSpec(before, after?, skip, take)`** (Core) lists items whose `expiresAt` falls in (`after`, `before`],
-  soonest first, without files in the recycle bin and with no access check. It is meant for a job inside Media. It is
-  backed by the index `(TenantId, RightsExpireAt)`.
-- **`GET /api/media/rights/due?before=&after=`** is the same list for a person with `media.rights`, filtered through
-  Storage.
-- **`MediaRights.StateAt(...)`** is the single rule for the state. Search uses the same rule, written in SQL, in
-  `MediaSearchSpec.StateIs`.
+Warnings before expiry, the publish check that refuses expired files and withdrawal are described in
+[takedown.md](takedown.md).
 
 ## Accessibility
 

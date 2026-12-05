@@ -132,6 +132,9 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                     b.Property<Guid>("Id")
                         .HasColumnType("RAW(16)");
 
+                    b.Property<DateTimeOffset?>("AutoWithdrawnFor")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
                     b.Property<string>("ContentType")
                         .HasMaxLength(200)
                         .HasColumnType("NVARCHAR2(200)");
@@ -183,6 +186,10 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                     b.Property<string>("LicenceNote")
                         .HasMaxLength(500)
                         .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("RightsBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
 
                     b.Property<DateTimeOffset?>("RightsExpireAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
@@ -248,6 +255,98 @@ namespace soft.square.net.WebApi.Modules.Media.Infrastructure.Data.Migrations.Or
                     b.HasIndex("TenantId", "UploadedAt");
 
                     b.ToTable("media_items", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Media.Core.TakedownAggregate.FileWithdrawal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<int>("FileVersion")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset?>("ReinstatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<DateTimeOffset>("WithdrawnAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "FileId", "FileVersion")
+                        .IsUnique();
+
+                    b.ToTable("media_withdrawals", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Media.Core.TakedownAggregate.RightsReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("RAW(16)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("NVARCHAR2(260)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<bool>("Open")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<long>("Sequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(19)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "FileId", "Kind", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("media_rights_reminders", (string)null);
                 });
 
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Media.Core.MediaAggregate.MediaItem", b =>

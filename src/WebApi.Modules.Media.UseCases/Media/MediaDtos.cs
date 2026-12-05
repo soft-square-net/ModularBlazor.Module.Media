@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Modules.Media.Core.MediaAggregate;
+using soft.square.net.WebApi.Modules.Media.UseCases.Takedown;
 
 namespace soft.square.net.WebApi.Modules.Media.UseCases.Media;
 
@@ -36,9 +37,18 @@ public sealed record MediaRightsDto(
 /// <summary>How rights are shown in one answer: the moment, the warning period and whether the caller manages rights.</summary>
 public sealed record RightsView(DateTimeOffset Now, TimeSpan Warning, bool CanManage)
 {
-    public static async Task<RightsView> ForAsync(IAccessScopes access, TimeProvider clock, MediaOptions options, CancellationToken ct) =>
-        new(clock.GetUtcNow(), TimeSpan.FromDays(Math.Clamp(options.RightsWarningDays, 0, 3650)),
-            access.UserId is { Length: > 0 } && await access.HasPermissionAsync(MediaPermissions.Rights, ct));
+    /// <summary>The caller holds <c>media.takedown</c>.</summary>
+    public bool CanTakedown { get; init; }
+
+    public static async Task<RightsView> ForAsync(IAccessScopes access, TimeProvider clock, MediaOptions options, CancellationToken ct)
+    {
+        var signedIn = access.UserId is { Length: > 0 };
+        return new(clock.GetUtcNow(), TimeSpan.FromDays(Math.Clamp(options.RightsWarningDays, 0, 3650)),
+            signedIn && await access.HasPermissionAsync(MediaPermissions.Rights, ct))
+        {
+            CanTakedown = signedIn && await access.HasPermissionAsync(MediaPermissions.Takedown, ct),
+        };
+    }
 }
 
 /// <summary>
@@ -69,6 +79,8 @@ public sealed record MediaDto(
     public string? PublicPath { get; init; }
     public string? ThumbnailUrl { get; init; }
     public MediaRightsDto Rights { get; init; } = new(RightsLicence.Unknown, null, null, null, null, null, null, null, RightsState.Unknown, null, false);
+    /// <summary>Whether the file is withdrawn (filled by reading and searching).</summary>
+    public MediaTakedownDto Takedown { get; init; } = MediaTakedownDto.None;
 
     /// <summary>With what Storage says about the file now.</summary>
     public MediaDto With(StorageFile file) => this with

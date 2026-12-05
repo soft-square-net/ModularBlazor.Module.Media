@@ -27,6 +27,7 @@ public sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaItem>
         item.Property(m => m.RightsHolder).HasMaxLength(MediaRights.HolderLength);
         item.Property(m => m.RightsSource).HasMaxLength(MediaRights.SourceLength);
         item.Property(m => m.UsageRestrictions).HasMaxLength(MediaRights.RestrictionsLength);
+        item.Property(m => m.RightsBy).HasMaxLength(MediaItem.UserIdLength);
         item.HasIndex(m => new { m.TenantId, m.RightsExpireAt });
         item.HasIndex(m => new { m.TenantId, m.Licence });
         item.HasIndex(m => new { m.TenantId, m.UploadedAt });
