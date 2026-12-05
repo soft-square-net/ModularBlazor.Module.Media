@@ -206,6 +206,14 @@ public partial class DescribeDialog
             "credit" => L["credit ({0})", language],
             "keyword-added" => L["keyword added"],
             "keyword-removed" => L["keyword removed"],
+            "licence" => L["licence"],
+            "licence-note" => L["licence note"],
+            "rights-holder" => L["rights holder"],
+            "rights-source" => L["source"],
+            "credit-required" => L["credit requirement"],
+            "restrictions" => L["usage restrictions"],
+            "valid-from" => L["valid from"],
+            "expires" => L["valid until"],
             _ => field,
         };
     }

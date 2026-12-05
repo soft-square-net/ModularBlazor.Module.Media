@@ -3,7 +3,8 @@
 
 @*
   Media: every file the user may see, found by what was written about it (descriptions, alt text, captions, credits,
-  keywords) and filtered by kind, keywords, upload date and uploader. A result offers "Describe…" and "Open in Files".
+  keywords) and filtered by kind, keywords, upload date, uploader and rights. A result shows its rights and offers
+  "Describe…", "Rights…" and "Open in Files".
 *@
 
 <PageHeader Title="@L["Media"]" />
@@ -16,7 +17,8 @@
 @if (_selected is { } file)
 {
   <div class="md-scrim" @onclick="() => _selected = null"></div>
-  <div class="md-sheet" role="dialog" aria-modal="true" aria-labelledby="md-sheet-title">
+  <div class="md-sheet" role="dialog" aria-modal="true" aria-labelledby="md-sheet-title" tabindex="-1" @ref="_sheet"
+       @onkeydown="SheetKeyAsync">
     <h2 id="md-sheet-title" class="mud-typography mud-typography-h6" dir="auto">@file.FileName</h2>
     @if (file.ThumbnailUrl is { Length: > 0 } thumb)
     {
@@ -37,8 +39,13 @@
         @foreach (var k in file.Keywords) { <span class="md-chip md-chip--keyword" dir="auto">@(k.NameAr ?? k.NameEn)</span> }
       </div>
     }
+    <RightsSummary Rights="RightsTexts.Of(file)" />
     <div class="md-sheet-actions">
       <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => DescribeAsync(file)">@L[file.CanEdit ? "Describe…" : "View details…"]</button>
+      @if (RightsTexts.Of(file).CanManage)
+      {
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-medium" @onclick="() => RightsAsync(file)">@L["Rights…"]</button>
+      }
       @if (file.FolderId is { } folder)
       {
         <a class="mud-button-root mud-button-outlined mud-button-medium" href="@($"files?folder={folder}")">@L["Open in Files"]</a>
@@ -53,12 +60,39 @@
   private MediaDto? _selected;
   private readonly HashSet<Guid> _selectedIds = [];
 
-  private void Select(MediaDto file) => _selected = file;
+  private ElementReference _sheet;
+  private bool _focusSheet;
 
-  private async Task DescribeAsync(MediaDto file)
+  private void Select(MediaDto file)
+  {
+    _selected = file;
+    _focusSheet = true;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    // Move focus into the sheet when it opens, so keyboard and screen reader users land on it.
+    if (_focusSheet && _selected is not null)
+    {
+      _focusSheet = false;
+      try { await _sheet.FocusAsync(); } catch (InvalidOperationException) { }
+    }
+  }
+
+  private void SheetKeyAsync(KeyboardEventArgs e)
+  {
+    if (e.Key == "Escape") _selected = null;
+  }
+
+  private Task DescribeAsync(MediaDto file) =>
+    OpenAsync(MediaDialogs.Describe, new { ids = new[] { file.FileId.ToString() }, folderId = file.FolderId?.ToString() });
+
+  private Task RightsAsync(MediaDto file) => OpenAsync(MediaDialogs.Rights, new { id = file.FileId.ToString() });
+
+  private async Task OpenAsync(string dialog, object parameters)
   {
     DialogResult result;
-    try { result = await Dialogs.ShowAsync(MediaDialogs.Describe, new { ids = new[] { file.FileId.ToString() }, folderId = file.FolderId?.ToString() }); }
+    try { result = await Dialogs.ShowAsync(dialog, parameters); }
     catch (ModuleDialogException ex)
     {
       await MudTail.ToastAsync(ex.Message, "error");

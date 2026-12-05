@@ -21,6 +21,14 @@ public sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaItem>
         item.Property(m => m.DetailsAr).HasMaxLength(MediaItem.DetailsLength);
         item.Property(m => m.DetailsEn).HasMaxLength(MediaItem.DetailsLength);
         item.Property(m => m.Version).IsConcurrencyToken();
+        // Rights: every existing item starts "Unknown" (the column default) with no dates.
+        item.Property(m => m.Licence).HasConversion<string>().HasMaxLength(20).HasDefaultValue(RightsLicence.Unknown);
+        item.Property(m => m.LicenceNote).HasMaxLength(MediaRights.LicenceNoteLength);
+        item.Property(m => m.RightsHolder).HasMaxLength(MediaRights.HolderLength);
+        item.Property(m => m.RightsSource).HasMaxLength(MediaRights.SourceLength);
+        item.Property(m => m.UsageRestrictions).HasMaxLength(MediaRights.RestrictionsLength);
+        item.HasIndex(m => new { m.TenantId, m.RightsExpireAt });
+        item.HasIndex(m => new { m.TenantId, m.Licence });
         item.HasIndex(m => new { m.TenantId, m.UploadedAt });
         item.HasIndex(m => new { m.TenantId, m.FolderId });
 

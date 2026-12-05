@@ -59,9 +59,18 @@ public sealed class MediaFixture
         return item;
     }
 
-    public DescribeMediaHandler Describe => new(Items, Storage, Concepts, History, Events, Access, Clock);
+    public IOptions<MediaOptions> Settings { get; } = Options.Create(new MediaOptions());
+
+    /// <summary>The caller holds media.rights.</summary>
+    public void ManagesRights() =>
+        Access.HasPermissionAsync(MediaPermissions.Rights, Arg.Any<CancellationToken>()).Returns(true);
+
+    public DescribeMediaHandler Describe => new(Items, Storage, Concepts, History, Events, Access, Clock, Settings);
     public ChangeKeywordsHandler Bulk => new(Items, Storage, Concepts, History, Events, Access, Clock);
-    public SearchMediaHandler Search => new(ReadItems, Storage, Concepts, Options.Create(new MediaOptions()), Access);
+    public SearchMediaHandler Search => new(ReadItems, Storage, Concepts, Settings, Access, Clock);
+    public GetMediaHandler Get => new(Items, Storage, Access, Clock, Settings);
+    public SetRightsHandler Rights => new(Items, Storage, History, Events, Access, Clock, Settings);
+    public RightsDueHandler Due => new(ReadItems, Storage, Access, Clock, Settings);
 }
 
 public class DescribeMediaHandlerHandle
@@ -225,4 +234,140 @@ public class StorageEventsHandlerHandle
         new(Guid.NewGuid(), type, "acme", $"item:{id}", TestClock.Start, "c-1", "storage",
             System.Text.Json.JsonSerializer.SerializeToElement(new StorageItemChanged("item.deleted", id, "File", "x.jpg", null, 1, "ana", TestClock.Start),
                 IntegrationEnvelope.JsonOptions));
+}
+
+public class SetRightsHandlerHandle
+{
+    private static readonly MediaRightsValues Agency = new(RightsLicence.Agency, Holder: "AFP", ExpiresAt: TestClock.Start.AddDays(10));
+
+    [Fact]
+    public async Task NeedsTheRightsPermission()
+    {
+        var f = new MediaFixture();
+        var file = f.File(MediaFixture.ReadWrite);
+
+        var result = await f.Rights.Handle(new SetRightsCommand(file, 0, Agency), MediaFixture.Ct);
+
+        result.Status.ShouldBe(ResultStatus.Forbidden);
+        f.History.DidNotReceive().Add(Arg.Any<MediaChange>());
+    }
+
+    [Fact]
+    public async Task RecordsRightsOnAFileTheCallerCanOnlyReadWithHistoryAndAnEvent()
+    {
+        var f = new MediaFixture();
+        f.ManagesRights();
+        var file = f.File(MediaFixture.Read);
+
+        var result = await f.Rights.Handle(new SetRightsCommand(file, 0, Agency), MediaFixture.Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Version.ShouldBe(1);
+        result.Value.CanEdit.ShouldBeFalse();
+        result.Value.Rights.Licence.ShouldBe(RightsLicence.Agency);
+        result.Value.Rights.State.ShouldBe(RightsState.Expiring);
+        result.Value.Rights.DaysLeft.ShouldBe(10);
+        result.Value.Rights.CanManage.ShouldBeTrue();
+        f.History.Received(1).Add(Arg.Is<MediaChange>(c => c.Fields == "licence rights-holder expires"));
+        f.Events.Received(1).Publish(MediaEvents.RightsChanged,
+            Arg.Is<MediaRightsChanged>(e => e.FileId == file && e.ExpiresAt == Agency.ExpiresAt && e.PreviousExpiresAt == null && e.Licence == "Agency"),
+            MediaEvents.FileSubject(file));
+        await f.Items.Received(1).AddAsync(Arg.Any<MediaItem>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RefusesAStaleVersionAndUnseenFiles()
+    {
+        var f = new MediaFixture();
+        f.ManagesRights();
+        var file = f.File(MediaFixture.Read);
+        f.Described(file, "seen");
+
+        (await f.Rights.Handle(new SetRightsCommand(file, 0, Agency), MediaFixture.Ct)).Status.ShouldBe(ResultStatus.Conflict);
+        (await f.Rights.Handle(new SetRightsCommand(f.File(0), 0, Agency), MediaFixture.Ct)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task InvalidDatesAreRefusedByTheItem()
+    {
+        var f = new MediaFixture();
+        f.ManagesRights();
+        var file = f.File(MediaFixture.Read);
+
+        await Should.ThrowAsync<DomainException>(async () => await f.Rights.Handle(
+            new SetRightsCommand(file, 0, new(RightsLicence.Own, ValidFrom: TestClock.Start, ExpiresAt: TestClock.Start.AddDays(-1))), MediaFixture.Ct));
+    }
+}
+
+public class RightsInAnswers
+{
+    [Fact]
+    public async Task GetShowsTheStateAndWhetherTheCallerManagesRights()
+    {
+        var f = new MediaFixture();
+        var file = f.File(MediaFixture.Read);
+        f.Described(file, "x").SetRights(new(RightsLicence.Own, ExpiresAt: TestClock.Start.AddDays(-2)), "r", TestClock.Start);
+        var blank = f.File(MediaFixture.Read);
+
+        var files = (await f.Get.Handle(new GetMediaQuery([file, blank]), MediaFixture.Ct)).Value;
+
+        files[0].Rights.State.ShouldBe(RightsState.Expired);
+        files[0].Rights.DaysLeft.ShouldBe(-2);
+        files[0].Rights.CanManage.ShouldBeFalse();
+        files[1].Rights.State.ShouldBe(RightsState.Unknown);
+
+        f.ManagesRights();
+        (await f.Get.Handle(new GetMediaQuery([file]), MediaFixture.Ct)).Value[0].Rights.CanManage.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SearchFiltersByRightsStateAndLicence()
+    {
+        var f = new MediaFixture();
+        var now = TestClock.Start;
+        MediaItem Item(RightsLicence licence, int? endsInDays)
+        {
+            var item = f.Described(f.File(MediaFixture.Read), "photo");
+            item.SetRights(new(licence, ExpiresAt: endsInDays is { } d ? now.AddDays(d) : null), "r", now);
+            return item;
+        }
+        var soon = Item(RightsLicence.Agency, 5);
+        var sooner = Item(RightsLicence.Agency, 2);
+        var gone = Item(RightsLicence.Licensed, -1);
+        var own = Item(RightsLicence.Own, null);
+        var later = Item(RightsLicence.Agency, 50);
+        var unknown = f.Described(f.File(MediaFixture.Read), "photo");
+
+        async Task<IEnumerable<Guid>> Ids(SearchMediaQuery q) => (await f.Search.Handle(q, MediaFixture.Ct)).Value.Items.Select(i => i.FileId);
+
+        (await Ids(new SearchMediaQuery(Rights: RightsState.Expiring))).ShouldBe([sooner.Id, soon.Id]);
+        (await Ids(new SearchMediaQuery(Rights: RightsState.Expiring, ExpiringDays: 60))).ShouldBe([sooner.Id, soon.Id, later.Id]);
+        (await Ids(new SearchMediaQuery(Rights: RightsState.Expired))).ShouldBe([gone.Id]);
+        (await Ids(new SearchMediaQuery(Rights: RightsState.Unknown))).ShouldBe([unknown.Id]);
+        (await Ids(new SearchMediaQuery(Rights: RightsState.Valid))).ShouldBe([own.Id, later.Id], ignoreOrder: true);
+        (await Ids(new SearchMediaQuery(Licences: [RightsLicence.Licensed, RightsLicence.Own]))).ShouldBe([gone.Id, own.Id], ignoreOrder: true);
+        (await f.Search.Handle(new SearchMediaQuery(ExpiringDays: -1), MediaFixture.Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task TheDueListIsForRightsManagersAndSoonestFirst()
+    {
+        var f = new MediaFixture();
+        var now = TestClock.Start;
+        var late = f.Described(f.File(MediaFixture.Read), "a");
+        late.SetRights(new(RightsLicence.Agency, ExpiresAt: now.AddDays(20)), "r", now);
+        var early = f.Described(f.File(MediaFixture.Read), "b");
+        early.SetRights(new(RightsLicence.Agency, ExpiresAt: now.AddDays(-1)), "r", now);
+        var hidden = f.Described(f.File(0), "c");
+        hidden.SetRights(new(RightsLicence.Agency, ExpiresAt: now.AddDays(1)), "r", now);
+        f.Described(f.File(MediaFixture.Read), "d").SetRights(new(RightsLicence.Agency, ExpiresAt: now.AddDays(90)), "r", now);
+
+        (await f.Due.Handle(new RightsDueQuery(), MediaFixture.Ct)).Status.ShouldBe(ResultStatus.Forbidden);
+
+        f.ManagesRights();
+        var due = (await f.Due.Handle(new RightsDueQuery(), MediaFixture.Ct)).Value;
+        due.Select(d => d.FileId).ShouldBe([early.Id, late.Id]);
+        due[0].State.ShouldBe(RightsState.Expired);
+        (await f.Due.Handle(new RightsDueQuery(After: now), MediaFixture.Ct)).Value.Select(d => d.FileId).ShouldBe([late.Id]);
+    }
 }

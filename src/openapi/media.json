@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Media",
-    "description": "Media: keywords (Keywords concepts), descriptions, alt text, captions and credits for Storage files, in Arabic and English, and search over them.",
+    "description": "Media: keywords (Keywords concepts), descriptions, alt text, captions, credits and rights (licence, holder, expiry) for Storage files, in Arabic and English, and search over them.",
     "version": "0.1.0"
   },
   "servers": [
@@ -162,12 +162,114 @@
         }
       }
     },
+    "/api/media/files/{fileId}/rights": {
+      "put": {
+        "tags": [
+          "Files"
+        ],
+        "summary": "Replace a file's rights (licence, holder, source, credit requirement, restrictions, valid from, expires at); needs media.rights; version is the one you read (0: new).",
+        "operationId": "Media_SetRights",
+        "parameters": [
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RightsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/rights/due": {
+      "get": {
+        "tags": [
+          "Rights"
+        ],
+        "summary": "Files you can see whose rights end before 'before' (default: now + the warning period) and after 'after' (default: none), soonest first; needs media.rights.",
+        "operationId": "Media_RightsDue",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RightsDueDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/media/search": {
       "get": {
         "tags": [
           "Search"
         ],
-        "summary": "Files by their descriptions, alt text, captions, credits, keywords (any label or synonym) and name; newest uploads first.",
+        "summary": "Files by their descriptions, alt text, captions, credits, keywords (any label or synonym), name and rights state or licence; newest uploads first.",
         "operationId": "Media_Search",
         "parameters": [
           {
@@ -253,6 +355,31 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "rights",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RightsState"
+            }
+          },
+          {
+            "name": "licences",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RightsLicence"
+              }
+            }
+          },
+          {
+            "name": "expiringDays",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -530,6 +657,9 @@
               "null",
               "string"
             ]
+          },
+          "rights": {
+            "$ref": "#/components/schemas/MediaRightsDto"
           }
         }
       },
@@ -594,6 +724,139 @@
           },
           "hasMore": {
             "type": "boolean"
+          }
+        }
+      },
+      "MediaRightsDto": {
+        "required": [
+          "licence",
+          "licenceNote",
+          "holder",
+          "source",
+          "creditRequired",
+          "restrictions",
+          "validFrom",
+          "expiresAt",
+          "state",
+          "daysLeft",
+          "canManage"
+        ],
+        "type": "object",
+        "properties": {
+          "licence": {
+            "$ref": "#/components/schemas/RightsLicence"
+          },
+          "licenceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditRequired": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "restrictions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RightsState"
+          },
+          "daysLeft": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "canManage": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MediaRightsValues": {
+        "required": [
+          "licence"
+        ],
+        "type": "object",
+        "properties": {
+          "licence": {
+            "$ref": "#/components/schemas/RightsLicence"
+          },
+          "licenceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "holder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditRequired": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "restrictions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -674,6 +937,90 @@
             ]
           }
         }
+      },
+      "RightsDueDto": {
+        "required": [
+          "fileId",
+          "fileName",
+          "kind",
+          "licence",
+          "holder",
+          "expiresAt",
+          "state",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "licence": {
+            "$ref": "#/components/schemas/RightsLicence"
+          },
+          "holder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RightsState"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RightsLicence": {
+        "enum": [
+          "Unknown",
+          "Own",
+          "Agency",
+          "CcBy",
+          "CcBySa",
+          "PublicDomain",
+          "Licensed",
+          "Other"
+        ],
+        "type": "string"
+      },
+      "RightsRequest": {
+        "required": [
+          "version",
+          "rights"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/MediaRightsValues"
+          }
+        }
+      },
+      "RightsState": {
+        "enum": [
+          "Unknown",
+          "Valid",
+          "Expiring",
+          "Expired",
+          "NotYetValid"
+        ],
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -708,6 +1055,9 @@
   "tags": [
     {
       "name": "Files"
+    },
+    {
+      "name": "Rights"
     },
     {
       "name": "Search"

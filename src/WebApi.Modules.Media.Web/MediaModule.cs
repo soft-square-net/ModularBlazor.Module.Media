@@ -15,10 +15,11 @@ public sealed class MediaModule : IRuntimeModule
 {
     public ModuleManifest Manifest { get; } = new("media", "Media", "0.1.0", "media")
     {
-        Description = "Media: keywords (Keywords concepts), descriptions, alt text, captions and credits for Storage files, in Arabic and English, and search over them.",
+        Description = "Media: keywords (Keywords concepts), descriptions, alt text, captions, credits and rights (licence, holder, expiry) for Storage files, in Arabic and English, and search over them.",
         DefaultSettings = new Dictionary<string, string?>
         {
-            ["Media:MaxPageSize"] = "100", ["Media:ApiBaseUrl"] = "http://localhost:5080", ["Media:MaxExpandedConcepts"] = "20"
+            ["Media:MaxPageSize"] = "100", ["Media:ApiBaseUrl"] = "http://localhost:5080", ["Media:MaxExpandedConcepts"] = "20",
+            ["Media:RightsWarningDays"] = "30"
         },
         Permissions = MediaPermissions.All,
         // Integration event patterns this module handles: the host binds the module's queue to them at install.

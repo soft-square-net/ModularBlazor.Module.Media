@@ -81,6 +81,8 @@
       </div>
     </div>
 
+    <RightsSummary Rights="RightsTexts.Of(file)" />
+
     @if (file.Version > 0)
     {
       <details class="md-history" @ontoggle="LoadHistoryAsync">

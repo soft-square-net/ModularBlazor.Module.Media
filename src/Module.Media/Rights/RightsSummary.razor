@@ -1,0 +1,40 @@
+@inherits MediaPageBase
+
+@*
+  A file's rights, read only: a state badge (expiring, expired, not yet valid), then licence, holder, source, credit,
+  restrictions and validity as a definition list. Used on the Media page's sheet and in the Describe dialog.
+*@
+
+@{ var r = Rights; }
+<section class="md-rights" aria-labelledby="@_headingId">
+  <h3 id="@_headingId" class="md-rights-title">@L["Rights"]
+    <span class="md-chip @RightsTexts.BadgeClass(r.State)">@RightsTexts.State(L, r.State)</span>
+  </h3>
+  @if (r.State == RightsState.Unknown && r.Holder is null && r.Source is null && r.Restrictions is null)
+  {
+    <p class="md-muted">@L["Nobody recorded this file's rights yet: check them before publishing it."]</p>
+  }
+  else
+  {
+    <dl class="md-sheet-texts">
+      <dt>@L["Licence"]</dt><dd>@RightsTexts.Licence(L, r.Licence)@if (r.LicenceNote is { } note) { <span dir="auto"> · @note</span> }</dd>
+      @if (r.Holder is { } holder) { <dt>@L["Rights holder"]</dt><dd dir="auto">@holder</dd> }
+      @if (r.Source is { } source) { <dt>@L["Source or agency"]</dt><dd dir="auto">@source</dd> }
+      @if (r.CreditRequired is { } credit) { <dt>@L["Credit"]</dt><dd>@(credit ? L["Must be credited"] : L["No credit needed"])</dd> }
+      @if (r.Restrictions is { } restrictions) { <dt>@L["Usage restrictions"]</dt><dd dir="auto" class="md-pre">@restrictions</dd> }
+      @if (r.ValidFrom is not null) { <dt>@L["Valid from"]</dt><dd>@RightsTexts.Day(RightsTexts.FromDay(r.ValidFrom))</dd> }
+      @if (r.ExpiresAt is not null)
+      {
+        <dt>@L["Valid until"]</dt>
+        <dd>@RightsTexts.Day(RightsTexts.UntilDay(r.ExpiresAt))
+          @if (RightsTexts.DaysText(L, r) is { } days) { <span class="md-muted"> (@days)</span> }</dd>
+      }
+    </dl>
+  }
+</section>
+
+@code {
+  [Parameter, EditorRequired] public MediaRightsDto Rights { get; set; } = default!;
+
+  private readonly string _headingId = $"md-rights-{Guid.NewGuid():N}";
+}

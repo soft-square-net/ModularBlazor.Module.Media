@@ -50,14 +50,39 @@ public sealed class History : IEndpoint
             .WithSummary("A file's description history, newest first.");
 }
 
-/// <summary>GET /search: the files you can see, by words, keywords, type, upload date, uploader and folder.</summary>
+/// <summary>PUT /files/{fileId}/rights: record or change a file's rights (media.rights).</summary>
+public sealed class SetRights : IEndpoint
+{
+    public sealed record RightsRequest(int Version, MediaRightsValues Rights);
+
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder files) =>
+        files.MapPut("/{fileId:guid}/rights", async (Guid fileId, RightsRequest request, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetRightsCommand(fileId, request.Version, request.Rights), ct)).ToOkResult())
+            .WithName("Media_SetRights")
+            .WithSummary("Replace a file's rights (licence, holder, source, credit requirement, restrictions, valid from, expires at); needs media.rights; version is the one you read (0: new).");
+}
+
+/// <summary>GET /search: the files you can see, by words, keywords, type, upload date, uploader, folder and rights.</summary>
 public sealed class Search : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapGet("/search", async (ISender sender, CancellationToken ct, string? q = null, [FromQuery] int[]? conceptIds = null,
                     [FromQuery] MediaKind[]? kinds = null, DateTimeOffset? from = null, DateTimeOffset? to = null, string? uploadedBy = null,
-                    Guid? folderId = null, int skip = 0, int take = 20, bool publicOnly = false) =>
-                (await sender.Send(new SearchMediaQuery(q, conceptIds, kinds, from, to, uploadedBy, folderId, skip, take, publicOnly), ct)).ToOkResult())
+                    Guid? folderId = null, int skip = 0, int take = 20, bool publicOnly = false, RightsState? rights = null,
+                    [FromQuery] RightsLicence[]? licences = null, int? expiringDays = null) =>
+                (await sender.Send(new SearchMediaQuery(q, conceptIds, kinds, from, to, uploadedBy, folderId, skip, take, publicOnly,
+                    rights, licences, expiringDays), ct)).ToOkResult())
             .WithName("Media_Search")
-            .WithSummary("Files by their descriptions, alt text, captions, credits, keywords (any label or synonym) and name; newest uploads first.");
+            .WithSummary("Files by their descriptions, alt text, captions, credits, keywords (any label or synonym), name and rights state or licence; newest uploads first.");
+}
+
+/// <summary>GET /rights/due: files whose rights end soon or ended, soonest first (media.rights).</summary>
+public sealed class RightsDue : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder rights) =>
+        rights.MapGet("/due", async (ISender sender, CancellationToken ct, DateTimeOffset? before = null, DateTimeOffset? after = null,
+                    int skip = 0, int take = 50) =>
+                (await sender.Send(new RightsDueQuery(before, after, skip, take), ct)).ToOkResult())
+            .WithName("Media_RightsDue")
+            .WithSummary("Files you can see whose rights end before 'before' (default: now + the warning period) and after 'after' (default: none), soonest first; needs media.rights.");
 }

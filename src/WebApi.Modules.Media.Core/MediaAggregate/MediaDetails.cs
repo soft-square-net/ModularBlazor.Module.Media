@@ -16,6 +16,9 @@ public static class MediaDetails
         ["caption"] = ("التعليق", "Caption"),
         ["credit"] = ("المصدر", "Credit"),
         ["keywords"] = ("الكلمات المفتاحية", "Keywords"),
+        ["licence"] = ("الترخيص", "Licence"),
+        ["holder"] = ("صاحب الحقوق", "Rights holder"),
+        ["expires"] = ("تنتهي الحقوق", "Rights end"),
     };
 
     public static IReadOnlyList<(string Label, string Value)> Rows(MediaItem item, string language)
@@ -33,6 +36,10 @@ public static class MediaDetails
         Add("caption", Pick(t => t.Caption));
         Add("credit", Pick(t => t.Credit));
         Add("keywords", string.Join(ar ? "، " : ", ", item.Keywords.Select(k => k.NameIn(language))));
+        if (item.Licence != RightsLicence.Unknown) Add("licence", MediaRights.LicenceName(item.Licence, language));
+        Add("holder", item.RightsHolder);
+        // An instant (UTC): the first moment the file may no longer be used.
+        Add("expires", item.RightsExpireAt?.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture));
         return rows;
     }
 

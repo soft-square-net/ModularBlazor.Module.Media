@@ -1,0 +1,83 @@
+@attribute [ClientDialog(MediaDialogs.Rights, Title = "Rights…", MaxWidth = "640px", Permissions = new[] { "media.access" })]
+@inherits MediaPageBase
+
+@*
+  Dialog "Module.Media/rights" (MediaDialogs.Rights): one file's rights. People with media.rights edit them (licence,
+  holder, source, credit requirement, usage restrictions, valid from and until); others see them read only. Nothing is
+  saved until Save.
+*@
+
+<div class="mud-dialog-content md-describe">
+  @if (_loading)
+  {
+    <p class="mud-typography mud-typography-body2 md-muted" role="status">@L["Loading…"]</p>
+  }
+  else if (_file is null)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@(Error ?? L["This file cannot be found, or you may not see it."].Value)</p>
+  }
+  else
+  {
+    var file = _file;
+    var readOnly = !RightsTexts.Of(file).CanManage;
+    <p class="md-file"><strong dir="auto">@file.FileName</strong>
+      <span class="md-chip @RightsTexts.BadgeClass(RightsTexts.Of(file).State)">@RightsTexts.State(L, RightsTexts.Of(file).State)</span>
+      @if (readOnly) { <span class="md-chip md-chip--warn">@L["Read only: managing rights needs media.rights"]</span> }</p>
+
+    <div class="md-fields">
+      <label class="md-field">
+        <span>@L["Licence"]</span>
+        <select class="md-input" @bind="_form.Licence" disabled="@readOnly">
+          @foreach (var licence in RightsTexts.Licences)
+          {
+            <option value="@licence">@RightsTexts.Licence(L, licence)</option>
+          }
+        </select>
+      </label>
+      <label class="md-field">
+        <span>@L["Licence note"] <small class="md-muted">@L["Contract number, licence version, or what \"other\" means."]</small></span>
+        <input class="md-input" dir="auto" maxlength="500" readonly="@readOnly" @bind="_form.LicenceNote" @bind:event="oninput" />
+      </label>
+      <label class="md-field">
+        <span>@L["Rights holder"]</span>
+        <input class="md-input" dir="auto" maxlength="200" readonly="@readOnly" @bind="_form.Holder" @bind:event="oninput"
+               placeholder="@L["Photographer, agency or archive"]" />
+      </label>
+      <label class="md-field">
+        <span>@L["Source or agency"]</span>
+        <input class="md-input" dir="auto" maxlength="200" readonly="@readOnly" @bind="_form.Source" @bind:event="oninput" />
+      </label>
+      <label class="md-field">
+        <span>@L["Credit"]</span>
+        <select class="md-input" @bind="_form.Credit" disabled="@readOnly">
+          <option value="">@L["Not recorded"]</option>
+          <option value="required">@L["Must be credited"]</option>
+          <option value="optional">@L["No credit needed"]</option>
+        </select>
+      </label>
+      <label class="md-field">
+        <span>@L["Usage restrictions"] <small class="md-muted">@L["Regions, platforms, number of uses, embargo…"]</small></span>
+        <textarea class="md-input" dir="auto" rows="3" maxlength="2000" readonly="@readOnly" @bind="_form.Restrictions" @bind:event="oninput"></textarea>
+      </label>
+      <div class="md-filter-row">
+        <label class="md-inline">@L["Valid from"]
+          <input class="md-input" type="date" readonly="@readOnly" @bind="_form.From" /></label>
+        <label class="md-inline">@L["Valid until (last day)"]
+          <input class="md-input" type="date" readonly="@readOnly" @bind="_form.Until" aria-describedby="md-rights-until-help" /></label>
+      </div>
+      <p id="md-rights-until-help" class="mud-typography mud-typography-caption md-muted">@L["Leave the dates empty when the rights have no limit. Files whose rights end within {0} days are marked as expiring.", WarningDays]</p>
+    </div>
+  }
+
+  @if (Error is not null && _file is not null)
+  {
+    <p class="mud-typography mud-typography-body2 md-error" role="alert">@Error</p>
+  }
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L[CanSave ? "Cancel" : "Close"]</button>
+  @if (CanSave)
+  {
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+  }
+</div>
