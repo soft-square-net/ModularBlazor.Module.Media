@@ -125,6 +125,11 @@ public partial class DescribeDialog
         _language = use.Language;
     }
 
+    /// <summary>The form's texts now, saved or not, for "Suggest with AI".</summary>
+    private IReadOnlyList<AiSuggestions.FormText> FormTexts() =>
+        [.. Languages.Select(l => _texts[l.Code] is var t
+            ? new AiSuggestions.FormText(l.Code, t.Description, t.AltText, t.Caption, t.Credit) : null!)];
+
     private void AddKeywords(IReadOnlyList<MediaKeywordDto> keywords)
     {
         foreach (var k in keywords)

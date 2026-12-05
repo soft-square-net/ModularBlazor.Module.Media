@@ -27,7 +27,7 @@
     @if (file.CanEdit)
     {
       <AiSuggestions FileId="file.FileId" PostId="_postId" HasAltText="@(file.Kind is MediaKind.Image or MediaKind.Video)"
-                     Kept="@_keywords.Select(k => k.ConceptId).ToList()" OnUse="UseText" OnKeywords="AddKeywords" OnNames="AddNames" />
+                     Kept="@_keywords.Select(k => k.ConceptId).ToList()" Texts="FormTexts" OnUse="UseText" OnKeywords="AddKeywords" OnNames="AddNames" />
     }
 
     <div class="md-tabs" role="tablist" aria-label="@L["Language"]">
