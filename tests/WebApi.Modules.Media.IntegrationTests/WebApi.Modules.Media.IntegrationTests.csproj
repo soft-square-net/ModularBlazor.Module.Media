@@ -12,6 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Media.Infrastructure\WebApi.Modules.Media.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.Media.UseCases\WebApi.Modules.Media.UseCases.csproj" />
+    <!-- The lookups (Lookups/MediaLookups.cs) are declared in Web; their sources run against the test database. -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.Media.Web\WebApi.Modules.Media.Web.csproj" />
   </ItemGroup>
 
 </Project>
