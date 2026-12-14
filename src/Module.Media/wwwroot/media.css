@@ -61,6 +61,8 @@ button.md-chip--error { background: var(--mud-palette-error-hover, transparent);
 .md-card--refused { cursor: not-allowed; opacity: .6; }
 .md-thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 4px; background: var(--mud-palette-background-gray, var(--mud-palette-action-default-hover)); }
 .md-thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.md-thumb-file { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.md-thumb-icon { inline-size: 3rem; block-size: 3rem; color: var(--mud-palette-text-secondary); }
 .md-thumb-kind { color: var(--mud-palette-text-secondary); font-size: .875rem; }
 .md-card-name { font-weight: 500; overflow-wrap: anywhere; }
 .md-card-text { font-size: .8125rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
