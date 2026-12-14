@@ -159,6 +159,10 @@ public partial class MediaSearch
         _ => L["Other files"],
     };
 
+    /// <summary>The file's type as its name says it ("PDF", "DOCX"), else the name of its kind.</summary>
+    private string TypeText(MediaDto file) => System.IO.Path.GetExtension(file.FileName) is { Length: > 1 and <= 6 } extension
+        ? extension[1..].ToUpperInvariant() : KindText(file.Kind);
+
     /// <summary>The rights filter's options ("Expiring in 30 days" names the server's default warning period).</summary>
     private string StateFilterText(RightsState state) => state switch
     {
