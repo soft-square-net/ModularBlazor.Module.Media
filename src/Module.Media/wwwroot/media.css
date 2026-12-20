@@ -70,9 +70,10 @@ button.md-chip--error { background: var(--mud-palette-error-hover, transparent);
 .md-chosen { margin-block: 8px 0; }
 .md-start { margin-inline-end: auto; }
 
-/* The page's file sheet. */
-.md-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 1300; }
-.md-sheet { position: fixed; inset-block: 0; inset-inline-end: 0; inline-size: min(480px, 100%); overflow: auto; z-index: 1301; display: grid; gap: 12px; align-content: start;
+/* The page's file sheet. Under MudTail's windows and dialogs ("Describe…", "Rights…", the keyword picker), which it
+   opens and must not cover; over the app bar and the navigation drawer. */
+.md-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: calc(var(--mud-zindex-window, 1250) - 10); }
+.md-sheet { position: fixed; inset-block: 0; inset-inline-end: 0; inline-size: min(480px, 100%); overflow: auto; z-index: calc(var(--mud-zindex-window, 1250) - 9); display: grid; gap: 12px; align-content: start;
   padding: 20px; background: var(--mud-palette-surface); box-shadow: var(--mud-elevation-8, 0 8px 24px rgb(0 0 0 / .2)); }
 .md-sheet h2 { margin: 0; overflow-wrap: anywhere; }
 .md-sheet-image { inline-size: 100%; border-radius: 4px; }
