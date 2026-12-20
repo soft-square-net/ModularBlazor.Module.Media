@@ -118,8 +118,20 @@
     if (e.Key == "Escape") _selected = null;
   }
 
-  private Task DescribeAsync(MediaDto file) =>
-    OpenAsync(MediaDialogs.Describe, new { ids = new[] { file.FileId.ToString() }, folderId = file.FolderId?.ToString() });
+  /// <summary>The files whose "Describe…" window is open: a window leaves the sheet usable, so it could be asked twice.</summary>
+  private readonly HashSet<Guid> _describing = [];
+
+  /// <summary>"Describe…" as a window the user can move aside, over the sheet (other callers keep the modal dialog).</summary>
+  private async Task DescribeAsync(MediaDto file)
+  {
+    if (!_describing.Add(file.FileId)) return;
+    try
+    {
+      await OpenAsync(MediaDialogs.Describe, new { ids = new[] { file.FileId.ToString() }, folderId = file.FolderId?.ToString() },
+        new DialogOptions { Window = new() { Width = "760px", Height = "85vh" }, CloseOnEscape = true });
+    }
+    finally { _describing.Remove(file.FileId); }
+  }
 
   private Task RightsAsync(MediaDto file) => OpenAsync(MediaDialogs.Rights, new { id = file.FileId.ToString() });
 
@@ -133,16 +145,18 @@
     if (_search is not null) await _search.RefreshAsync();
   }
 
-  private async Task OpenAsync(string dialog, object parameters)
+  private async Task OpenAsync(string dialog, object parameters, DialogOptions? options = null)
   {
+    var sheet = _selected?.FileId;
     DialogResult result;
-    try { result = await Dialogs.ShowAsync(dialog, parameters); }
+    try { result = await Dialogs.ShowAsync(dialog, parameters, options); }
     catch (ModuleDialogException ex)
     {
       await MudTail.ToastAsync(ex.Message, "error");
       return;
     }
-    _selected = null;
+    // While a window was open the user may have gone on to another file's sheet: that one stays.
+    if (_selected?.FileId == sheet) _selected = null;
     if (!result.Canceled && _search is not null) await _search.RefreshAsync();
   }
 }
